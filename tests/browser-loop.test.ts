@@ -10,6 +10,29 @@ function make(ports: RuntimePorts<number> = {}, extra: Record<string, unknown> =
   return { runtime, loop, doc, win, onSuspend, onError };
 }
 describe("single owned browser frame loop", () => {
+  it("stops a hidden frame even when the visibility event was delayed", () => {
+    const fixture = make(); fixture.loop.start(); fixture.win.fire(0);
+    fixture.doc.hidden = true; fixture.win.fire(17);
+    expect(fixture.runtime.snapshot().tick).toBe(0); expect(fixture.runtime.status()).toBe("paused");
+    expect(fixture.win.frames.size).toBe(0); expect(fixture.onSuspend).toHaveBeenCalledExactlyOnceWith("hidden");
+  });
+
+  it.each(["runtime", "loop"])("respects %s suspension inside presentation without duplicate notifications", owner => {
+    const fixture = make({ render(snapshot) {
+      if (snapshot.tick > 0) { if (owner === "runtime") fixture.runtime.pause(); else fixture.loop.stop(); }
+    } });
+    fixture.loop.start(); fixture.win.fire(0); fixture.win.fire(17);
+    expect(fixture.runtime.snapshot().tick).toBe(1); expect(fixture.win.frames.size).toBe(0);
+    expect(fixture.onSuspend).toHaveBeenCalledExactlyOnceWith(owner === "runtime" ? "inactive" : "stop");
+  });
+
+  it("handles cancellation and failures when the host supplies no notification callbacks", () => {
+    const fixture = make({}, { onSuspend: undefined, onError: undefined });
+    fixture.loop.start(); fixture.win.fire(NaN);
+    expect(fixture.runtime.status()).toBe("paused"); expect(fixture.win.frames.size).toBe(0);
+    fixture.loop.dispose();
+  });
+
   it("starts explicitly, samples high-refresh time and delegates bounded catch-up", () => {
     const { runtime, loop, win } = make(); expect(win.frames.size).toBe(0);
     loop.start(); loop.start(); expect(win.frames.size).toBe(1);

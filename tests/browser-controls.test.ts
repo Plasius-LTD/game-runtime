@@ -5,6 +5,39 @@ const make = () => { const surface = new Surface(); surface.focus(); const contr
 const neutral = { pointer: null, direction: { x: 0, y: 0 }, buttons: 0 };
 
 describe("touch-first controls", () => {
+  it("requires a live browser context before attaching any listeners", () => {
+    const surface = new Surface();
+    Object.defineProperty(surface.ownerDocument, "defaultView", { value: null });
+    const attach = vi.spyOn(surface, "addEventListener");
+    expect(() => createBrowserGameControls(surface as unknown as HTMLElement)).toThrow("browser-unavailable");
+    expect(attach).not.toHaveBeenCalled();
+  });
+
+  it.each(["already-released", "unavailable"])("clears pointer ownership when capture is %s during teardown", mode => {
+    const { surface, controls } = make(); dispatch(surface, "pointerdown", pointer());
+    if (mode === "already-released") surface.captured.clear();
+    else vi.spyOn(surface, "hasPointerCapture").mockImplementation(() => { throw new Error("detached element"); });
+    expect(() => controls.clear()).not.toThrow(); expect(controls.sample()).toEqual(neutral);
+    controls.dispose();
+  });
+
+  it.each(["invalid-point", "hidden"])("ends an active pointer gesture on %s without waiting for a visibility event", mode => {
+    const { surface, controls, doc } = make(); dispatch(surface, "pointerdown", pointer());
+    if (mode === "hidden") doc.hidden = true;
+    dispatch(surface, "pointermove", pointer(1, mode === "invalid-point" ? NaN : 50));
+    expect(surface.captured.size).toBe(0); expect(controls.sample()).toEqual(neutral);
+  });
+
+  it("does not consume already-handled input or hidden keyboard events", () => {
+    const { surface, controls, doc } = make();
+    dispatch(surface, "pointerdown", { ...pointer(), defaultPrevented: true });
+    dispatch(surface, "keydown", { code: "Space", defaultPrevented: true });
+    expect(controls.sample()).toEqual(neutral);
+    doc.hidden = true; dispatch(surface, "keydown", { code: "KeyD" });
+    doc.hidden = false; dispatch(doc, "visibilitychange");
+    expect(controls.sample()).toEqual(neutral);
+  });
+
   it.each(["touch", "mouse", "pen"])("maps %s into the same bounded target plane", (pointerType) => {
     const { surface, controls } = make();
     expect(dispatch(surface, "pointerdown", { ...pointer(), pointerType }).defaultPrevented).toBe(true);

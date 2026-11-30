@@ -13,6 +13,30 @@ const rules: GameRules<number> = {
 const make = (ports: RuntimePorts<number>, players = ["one"]) => createGameRuntime(rules, { seed: 1, players, ports });
 
 describe("sample input on actual fixed ticks", () => {
+  it("contains rejected asynchronous samplers without an unhandled rejection", async () => {
+    const runtime = make({ sampleInput: (() => Promise.reject(new Error("private provider detail"))) as unknown as RuntimePorts<number>["sampleInput"] });
+    expect(() => runtime.advance(17)).toThrow("input-sampling-failed");
+    await Promise.resolve();
+    expect(runtime.status()).toBe("faulted"); expect(runtime.snapshot()).toEqual({ tick: 0, state: 0 });
+  });
+
+  it("preserves disposal when the sampler throws after tearing down the runtime", () => {
+    const runtime = make({ sampleInput() { runtime.dispose(); throw new Error("private provider detail"); } });
+    expect(() => runtime.advance(17)).toThrow("input-sampling-failed");
+    expect(runtime.status()).toBe("disposed"); expect(runtime.snapshot()).toEqual({ tick: 0, state: 0 });
+  });
+
+  it("does not commit when reading the sampled batch interrupts the runtime", () => {
+    const runtime = make({ sampleInput() {
+      const sampled = [command(1)];
+      sampled[Symbol.iterator] = () => { runtime.pause(); return [command(1)][Symbol.iterator](); };
+      return sampled;
+    } });
+    expect(runtime.advance(17).steps).toBe(0);
+    expect(runtime.status()).toBe("paused"); expect(runtime.snapshot()).toEqual({ tick: 0, state: 0 });
+    expect(runtime.checkpoint().players[0]!.sequence).toBe(-1);
+  });
+
   it("samples every catch-up tick, never a presentation-only frame or discarded tick", () => {
     const sampleInput = vi.fn(({ tick, players }) => players.map(({ playerId, sequence }: { playerId: string; sequence: number }) => command(tick, sequence + 1, playerId)));
     const runtime = make({ sampleInput });

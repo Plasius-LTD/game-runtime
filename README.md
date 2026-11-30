@@ -10,6 +10,11 @@ Tracked by [Task #1](https://github.com/Plasius-LTD/game-runtime/issues/1),
 and [Epic #2382](https://github.com/Plasius-LTD/plasius-ltd-site/issues/2382).
 Package publication and site consumption remain separate delivery gates.
 
+Browser boundary tests cover capture disappearing during cleanup, invalid or
+hidden movement, delayed visibility events, callbacks that pause/dispose during
+input or presentation, and hosts with no notification callbacks. The real fixed
+tick runtime remains in these tests; notifications cannot revive stopped loops.
+
 ```ts
 import { createGameRuntime } from "@plasius/game-runtime";
 

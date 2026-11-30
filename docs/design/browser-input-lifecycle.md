@@ -123,3 +123,15 @@ repeated rather than claiming a new device qualification. Keep this source off
 main until the approved first registration and trusted-publisher setup complete,
 then use the ordinary main/cd.yml/production OIDC path. No consumer uses an
 unpublished workspace or local verification tarball as a product dependency.
+# Additional lifecycle boundary verification
+
+The browser candidate's GitHub Actions suite passes, but its patch coverage check
+reports 94.55% against 98.96%. Preserve the checked source and all thresholds.
+Add requirement-derived cases on an isolated branch for absent browser context,
+capture already lost or throwing during cleanup, invalid/hidden pointer movement,
+already-consumed keyboard/pointer events, silent host notifications, hidden-frame
+delivery and runtime suspension during a callback. Verify atomic input sampling
+when a callback disposes and throws, including asynchronous rejection cleanup.
+Run the full combined suite and inspect changed-line branch coverage before
+fresh exact-source CI. These tests do not replace physical-device evaluation or
+authorize publication before the retained owner's OIDC handover.

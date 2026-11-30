@@ -5,6 +5,8 @@
 - Add atomic per-tick input sampling and a lazy browser adapter for single-owner
   pointer controls, focused keyboard/semantic-button input and explicit-resume
   animation lifecycle, with cancellation and stale-frame protection (#7).
+- Verify browser capture loss, hidden frames and reentrant sampling/presentation
+  teardown, retaining the existing coverage targets and release controls (#7).
 
 ## [0.1.0] - 2026-11-25
 
