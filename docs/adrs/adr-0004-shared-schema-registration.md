@@ -1,5 +1,7 @@
 # ADR 0004: Shared Schema package registration
 
+> Superseded by [tokenless publication](../design/tokenless-npm-publication.md). Credential registration is retired; retain this record as history only.
+
 Status: Accepted; initial registration verified, ordinary OIDC handover validation remains required.
 Date: 2026-11-24. Package Task #17, site Story #2547 and Feature #1597.
 
