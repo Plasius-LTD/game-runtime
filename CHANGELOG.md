@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
 - Add atomic per-tick input sampling and a lazy browser adapter for single-owner
   pointer controls, focused keyboard/semantic-button input and explicit-resume
   animation lifecycle, with cancellation and stale-frame protection (#7).
@@ -51,6 +53,7 @@
 - Establish schema-template legal, privacy, dual-module packaging, coverage and
   governed CI/CD controls. Public arcade launch remains independently gated.
 
-[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.2.0...HEAD
 [0.1.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.0
 [0.1.1]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.1
+[0.2.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.2.0
