@@ -167,6 +167,11 @@ own approved analytics/NFR collection and privacy controls.
 
 Use Node from `.nvmrc`, then `npm ci`. Run `npm run typecheck`, `npm run lint`,
 `npm run test:coverage`, `npm run build`, `npm run pack:check` and `npm run audit:npm`.
+Also run `npm audit --audit-level=high` to include development dependencies.
+The lockfile uses patched `cross-spawn` 7.1.2 within ESLint's existing range.
+Installed-dependency tests check Windows batch parsing and escaping in simulation,
+plus literal arguments through a real child process; they do not replace native
+Windows execution checks.
 Tests and all coverage metrics must meet the 80% gate. ESM and CJS exports are
 built from the same source. Build each entry sequentially after one clean to keep
 declarations self-contained and the packed path allowlist exact. Only the exact runtime distribution and public
