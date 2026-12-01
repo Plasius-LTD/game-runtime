@@ -1,5 +1,7 @@
 # Shared first package registration
 
+> Superseded by [tokenless publication](tokenless-npm-publication.md). Credential registration is retired; retain this record as history only.
+
 Feature Plasius-LTD/plasius-ltd-site#1597, Story #2547, package Task #17.
 Inherited control: `platform.public-artifact-integrity.enabled`; all integrity checks
 remain unconditional. Publication does not enable a runtime feature.

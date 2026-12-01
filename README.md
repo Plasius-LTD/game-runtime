@@ -316,12 +316,17 @@ still use the approved release workflow.
 
 ## Package registration and trusted publishing
 
-The release workflow follows the shared `@plasius/schema` template. Initial
-registration of `@plasius/game-runtime@0.1.0` is verified and its enrollment
-descriptor is retired. Releases use main `cd.yml`, the `production` environment
-and npm Trusted Publishing through OIDC. Ordinary releases do not use `NPM_TOKEN`;
-an explicit first-registration request now fails before registry access. See the
-[registration design](docs/design/shared-first-registration.md) and
-[ADR 0004](docs/adrs/adr-0004-shared-schema-registration.md) for exact admission, credential cleanup
-and the OIDC handover checks. Each release remains incomplete until CD and npm
-registry integrity are verified.
+All releases use this repository's main `cd.yml`, protected `production`
+environment and npm Trusted Publishing through OIDC. The obsolete credential
+registration input and branch are removed. The legacy helper permanently refuses
+registration without reading credentials, enrollment files or the registry.
+
+The [tokenless publication design](docs/design/tokenless-npm-publication.md) and
+[ADR 0007](docs/adrs/adr-0007-tokenless-npm-publication.md) describe empty npm
+configuration, immutable artifacts, exact-main checks and release verification.
+The read-only pack phase validates and builds the package without publication
+permissions. It does not register a package or authorize local publication.
+Publication remains incomplete until approved CD, provenance, signatures and
+clean consumers are verified. A failure holds release; credentials are never a
+fallback. Package builds, browser/runtime APIs and coverage requirements remain
+unchanged.

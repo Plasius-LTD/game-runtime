@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Enforce tokenless repository releases with Schema’s OIDC publication boundary, empty npm configuration, permanent credential-registration refusal and read-only pack isolation (#26).
+
 ## [0.2.0] - 2026-12-01
 
 - Add atomic per-tick input sampling and a lazy browser adapter for single-owner

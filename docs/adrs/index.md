@@ -6,3 +6,5 @@
 - [ADR 0004: Shared Schema registration](adr-0004-shared-schema-registration.md)
 - [ADR 0005: Build tool dependency removal](adr-0005-build-tool-dependency-removal.md)
 - [ADR 0006: Browser input and lifecycle](adr-0006-browser-input-lifecycle.md)
+
+- [ADR 0007: Require tokenless npm publication](adr-0007-tokenless-npm-publication.md)
