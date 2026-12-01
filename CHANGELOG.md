@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-01
+
 ### Changed
 
 - Enforce tokenless repository releases with Schema’s OIDC publication boundary, empty npm configuration, permanent credential-registration refusal and read-only pack isolation (#26).
@@ -57,7 +59,8 @@
 - Establish schema-template legal, privacy, dual-module packaging, coverage and
   governed CI/CD controls. Public arcade launch remains independently gated.
 
-[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.2.1...HEAD
 [0.1.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.0
 [0.1.1]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.1
 [0.2.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.2.0
+[0.2.1]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.2.1
