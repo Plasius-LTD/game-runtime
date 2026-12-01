@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Add atomic per-tick input sampling and a lazy browser adapter for single-owner
+  pointer controls, focused keyboard/semantic-button input and explicit-resume
+  animation lifecycle, with cancellation and stale-frame protection (#7).
+- Verify browser capture loss, hidden frames and reentrant sampling/presentation
+  teardown, retaining the existing coverage targets and release controls (#7).
+
 ## [0.1.1] - 2026-12-01
 
 - Update ESLint's development-only `cross-spawn` lock entry to 7.1.2 for
