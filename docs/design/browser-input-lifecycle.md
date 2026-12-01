@@ -66,15 +66,15 @@ it does not substitute for real phone/tablet or ten-hour game qualification.
 Every changed source must appear in combined LCOV; all coverage metrics remain
 at least 80%. Run types/lint/build, public inventory, full dependency audit and
 isolated ESM/CJS/strict-type consumers. Update README, Unreleased, ADR/TDR and the
-public artifact allowlist. Keep prepared first-publication main unchanged until
-the separate reviewed release route is authorized. Consumers adopt a released
-version only.
+public artifact allowlist. Consumers adopt a released version only.
 
 ## Rollout and browser references
 
 Inherit stored `arcade.runtime.enabled` (read back disabled, 0% on 17 November
-2026). Backend capabilities and all 24-game public qualification gates remain
-authoritative; no environment override. Disabling new sessions preserves saves.
+2026). Backend capabilities and every title's public qualification gates remain
+authoritative. Site ADR 0198 permits an explicitly approved qualified batch;
+unselected titles stay unavailable. There is no environment override. Disabling
+new sessions preserves saves.
 
 Browser contracts checked against MDN on 17 November 2026:
 [pointer capture](https://developer.mozilla.org/en-US/docs/Web/API/Element/setPointerCapture),
@@ -135,3 +135,22 @@ when a callback disposes and throws, including asynchronous rejection cleanup.
 Run the full combined suite and inspect changed-line branch coverage before
 fresh exact-source CI. These tests do not replace physical-device evaluation or
 authorize publication before the retained owner's OIDC handover.
+
+## Released-foundation integration — 1 December 2026
+
+The retained owner has verified the ordinary OIDC release of Runtime 0.1.1
+from main `58d4826d1b129246b6a7258bb956600182f9ff4a` in CD 46649138367,
+including registry bytes, provenance, signatures and anonymous consumers.
+Integrate that released main into the previously verified browser candidate,
+preserving its generated release notes and current registration safeguards.
+The browser source and all earlier requirement tests remain unchanged; the
+foundation's patched development launcher and retirement regressions remain.
+
+Require fresh full coverage, changed-source LCOV, types, lint, build, exact
+27-path package checks, four-entry ESM/CJS and strict-type consumers, a full
+dependency audit and exact-source CI. Compare the 24 generated distribution
+files with the frozen browser candidate. Existing native-browser observations
+apply only to identical implementation bytes and are not newly executed device
+tests. Publish the browser entry only through the normal main `cd.yml` and
+`production` route, coordinating with the separate tokenless-template owner.
+Package publication still does not expose a public game or enable site controls.

@@ -8,6 +8,15 @@
 - Verify browser capture loss, hidden frames and reentrant sampling/presentation
   teardown, retaining the existing coverage targets and release controls (#7).
 
+## [0.1.1] - 2026-12-01
+
+- Update ESLint's development-only `cross-spawn` lock entry to 7.1.2 for
+  GHSA-ghv9-86vm-4v8m, with installed parser/escaping regressions and a real
+  child-process argument control; public runtime APIs are unchanged (#17).
+
+- Retire verified first-registration enrollment and require ordinary npm Trusted
+  Publishing, with a real-checkout regression preventing accidental re-enrollment (#17).
+
 ## [0.1.0] - 2026-11-25
 
 - Replace remaining external Picomatch implementations with the verified public
@@ -42,5 +51,6 @@
 - Establish schema-template legal, privacy, dual-module packaging, coverage and
   governed CI/CD controls. Public arcade launch remains independently gated.
 
-[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.1.1...HEAD
 [0.1.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.0
+[0.1.1]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.1
