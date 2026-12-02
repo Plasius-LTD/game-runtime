@@ -130,7 +130,7 @@ function verifyPackageContents({ packageJson }, load = require) {
   const required = {
     index: ["createGameRuntime", "createRandom", "parseInput", "parseCheckpoint"],
     saves: ["createSaveSession"], "browser-recovery": ["createBrowserRecoveryStore"],
-    browser: ["createBrowserGameControls", "createBrowserGameLoop"],
+    browser: ["createBrowserGameControls", "createBrowserGameLoop", "createBrowserGameTilt"],
   };
   for (const entry of ENTRY_NAMES) {
     const api = load(path.resolve(process.cwd(), `dist/${entry}.cjs`));
