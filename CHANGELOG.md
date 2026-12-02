@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add opt-in context-sensitive pointer taps/swipes and calibrated tablet tilt or
+  rotation to the browser adapter, preserving direct targets, legacy calls and
+  independent keyboard input. Cancel sensing and transient input on suspension;
+  never store sensor data or simulate keyboard events (#31).
+
 ## [0.2.1] - 2026-12-01
 
 ### Changed

@@ -8,3 +8,4 @@
 - [ADR 0006: Browser input and lifecycle](adr-0006-browser-input-lifecycle.md)
 
 - [ADR 0007: Require tokenless npm publication](adr-0007-tokenless-npm-publication.md)
+- [ADR 0008: Native game gestures and optional device controls](adr-0008-native-game-input.md)

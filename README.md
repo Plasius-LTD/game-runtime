@@ -155,6 +155,56 @@ After building, serve this repository locally and open `tests/browser/input.html
 for native controls/frame checks. It uses synthetic state only; real device and
 gameplay qualification are separate. Keep artifacts in `output/playwright/`.
 
+### Native gestures and optional tilt
+
+Enable `{ gestures: true }` in `createBrowserGameControls` to add
+`sample.gesture = { tap, swipe }`. A press or drag still supplies an absolute
+target. A quick tap retains its final target for one tick; a swipe is `left`,
+`right`, `up`, `down` or null. Each game maps gestures to its current context—for
+example, tap to serve when ready, or swipe to hop in a lane-crossing game. These
+intentions never dispatch keyboard events. Existing calls/sample shapes remain
+compatible. A tap/press on the playfield can be the single-pointer alternative
+to dragging; a keyboard-shaped on-screen pad is not required.
+
+```ts
+const { createBrowserGameControls, createBrowserGameTilt } =
+  await import("@plasius/game-runtime/browser");
+const controls = createBrowserGameControls(playfield, { gestures: true });
+const tilt = createBrowserGameTilt(playfield);
+enableTiltButton.onclick = async () => {
+  const result = await tilt.enable(); // Invoke directly from the user's click.
+  showTiltPermission(result); // A grant does not prove that sensors are available.
+};
+centreButton.onclick = () => showTiltCentred(tilt.calibrate());
+// Inside the existing per-tick game input mapper:
+const touch = controls.sample();
+const motion = touch.pointer ? null : tilt.sample();
+// Map touch.pointer, touch.gesture and motion to this game's actions/targets.
+// On pause, menu entry or teardown:
+controls.clear(); tilt.disable();
+// Final teardown:
+controls.dispose(); tilt.dispose();
+```
+
+Tilt is off by default. The enable action requires HTTPS (or a secure local
+context), browser support and, where provided, the device permission prompt.
+Permission denial/unavailability leaves touch usable. A 30-second deadline and
+cancellation protect the permission request; there are no retries. Call
+`calibrate()` after a reading arrives while holding the device comfortably.
+`sample()` returns bounded `x`, `y` and `rotation` intentions with a 3-degree
+neutral zone and full movement at 25 degrees. Display rotation clears centring.
+Window blur, pagehide and hidden documents disable sensing; explicit enable and
+centring are required to resume. A host must also disable tilt on its own pause.
+
+Delayed, out-of-order, invalid or previous-session sensor events are discarded.
+A stationary pose remains valid because orientation events are change-triggered;
+the adapter does not infer hardware health from a missing heartbeat. Permission
+and calibration status are available as `tilt.state`. Raw readings remain in
+memory only and are never stored, transmitted or exposed by the API. Touch takes
+priority, keyboard accessibility remains independent, and physical iPad control
+comfort/performance still needs testing. See the [native input design](docs/design/native-game-input.md)
+and [ADR 0008](docs/adrs/adr-0008-native-game-input.md).
+
 ## Account save recovery
 
 Task [#2](https://github.com/Plasius-LTD/game-runtime/issues/2) adds independent

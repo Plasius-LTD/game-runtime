@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Native game input qualification</title>
+<link rel="icon" href="data:,">
+<style>
+body { margin: 0; background: #07101d; color: #f4f8ff; font: 18px system-ui; }
+main { max-width: 54rem; margin: auto; padding: 1rem; }
+#playfield { height: min(55dvh, 420px); position: relative; overflow: hidden; background: #172c43; border: 2px solid #8badc5; touch-action: none; }
+#paddle { position: absolute; width: 72px; height: 16px; border-radius: 12px; background: #73eac3; pointer-events: none; }
+button { min-height: 48px; padding: .5rem 1rem; margin: .25rem; font: inherit; }
+:focus-visible { outline: 3px solid #fce798; outline-offset: 4px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>
+<main><h1>Native game input qualification</h1>
+<p>Press or swipe across the playfield. Tap to launch, then tap to catch. This verifies controls only; it is not a game or physical-device qualification.</p>
+<div id="playfield" tabindex="0" role="group" aria-label="Playfield; press or drag to aim, tap for the current action"><span id="paddle"></span></div>
+<p id="status" role="status">Ready to launch</p>
+<button id="tilt">Enable tilt</button><button id="centre">Centre tilt</button><button id="stop">Stop tilt</button>
+<button id="dispose">Dispose controls</button>
+<pre id="evidence"></pre></main>
+<script type="module">
+import { createBrowserGameControls, createBrowserGameTilt } from "/dist/browser.js";
+const surface = document.querySelector('#playfield');
+const controls = createBrowserGameControls(surface, { gestures: true });
+const tilt = createBrowserGameTilt(surface);
+const paddle = document.querySelector('#paddle');
+const evidence = { taps: 0, swipes: [], target: { x: 0, y: 0 }, keyEvents: 0, permission: null, centred: false, disposed: false };
+let frame;
+surface.addEventListener('keydown', () => evidence.keyEvents++);
+function draw() {
+  const sample = controls.sample(), motion = sample.pointer ? null : tilt.sample();
+  if (sample.pointer) evidence.target = sample.pointer;
+  else if (motion) evidence.target = { x: motion.x, y: motion.y };
+  if (sample.gesture.tap) {
+    evidence.taps++;
+    document.querySelector('#status').textContent = evidence.taps % 2 ? 'Playing — tap to catch' : 'Ready to launch';
+  }
+  if (sample.gesture.swipe) evidence.swipes = [...evidence.swipes.slice(-7), sample.gesture.swipe];
+  paddle.style.left = `${(evidence.target.x + 1) / 2 * (surface.clientWidth - 72)}px`;
+  paddle.style.top = `${(1 - evidence.target.y) / 2 * (surface.clientHeight - 16)}px`;
+  show(); frame = requestAnimationFrame(draw);
+}
+function show() { document.querySelector('#evidence').textContent = JSON.stringify({ ...evidence, tilt: tilt.state }, null, 2); }
+document.querySelector('#tilt').onclick = async () => { evidence.permission = await tilt.enable(); show(); };
+document.querySelector('#centre').onclick = () => { evidence.centred = tilt.calibrate(); show(); };
+document.querySelector('#stop').onclick = () => { tilt.disable(); show(); };
+function dispose() { cancelAnimationFrame(frame); controls.dispose(); tilt.dispose(); evidence.disposed = true; show(); }
+document.querySelector('#dispose').onclick = dispose;
+window.addEventListener('pagehide', dispose, { once: true });
+draw();
+</script>
+</html>
