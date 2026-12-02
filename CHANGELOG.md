@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
 - Add opt-in context-sensitive pointer taps/swipes and calibrated tablet tilt or
   rotation to the browser adapter, preserving direct targets, legacy calls and
   independent keyboard input. Cancel sensing and transient input on suspension;
@@ -64,8 +66,9 @@
 - Establish schema-template legal, privacy, dual-module packaging, coverage and
   governed CI/CD controls. Public arcade launch remains independently gated.
 
-[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.3.0...HEAD
 [0.1.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.0
 [0.1.1]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.1
 [0.2.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.2.0
 [0.2.1]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.2.1
+[0.3.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.3.0
