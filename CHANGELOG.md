@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Refresh published Schema and Plasius glob dependencies, patch minimatch to 11.0.10, and retain qualified build-tool versions that pass the embedded-matcher regression.
+
 ## [0.3.0] - 2026-12-02
 
 - Add opt-in context-sensitive pointer taps/swipes and calibrated tablet tilt or
