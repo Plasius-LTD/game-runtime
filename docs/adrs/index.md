@@ -9,3 +9,4 @@
 
 - [ADR 0007: Require tokenless npm publication](adr-0007-tokenless-npm-publication.md)
 - [ADR 0008: Native game gestures and optional device controls](adr-0008-native-game-input.md)
+- [ADR 0009: Portable actor fixture boundary](adr-0009-portable-actor-fixture-boundary.md)
