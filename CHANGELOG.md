@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Add source-only actor foundation fixtures for portable identity, multiple
+  forms, focus fencing, common command admission and optional service ports (#35).
+
 ## [0.3.0] - 2026-12-02
 
 - Add opt-in context-sensitive pointer taps/swipes and calibrated tablet tilt or

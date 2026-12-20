@@ -80,6 +80,19 @@ output must validate under the current rules. Unknown versions remain rejected.
 Keep the original checkpoint when restoration fails. A valid checkpoint is not
 proof of server authority or entitlement.
 
+## Portable actor fixtures
+
+The provisional actor foundation lives in source, separate from the published
+fixed-step, browser and save APIs. Run `npm exec -- vitest run tests/actor-foundation.test.ts`
+to exercise the same actor contracts in two headless worlds, including multiple
+embodiments, one player focus, input validation, and optional service failure.
+
+The fixture checks admission only. The host owns authorization and lifecycle
+inputs. A queued command does not run a world effect. Review the contracts
+against pinned downstream fixtures before adding a stable package export.
+See [ADR 0009](docs/adrs/adr-0009-portable-actor-fixture-boundary.md) and
+[Task #35](https://github.com/Plasius-LTD/game-runtime/issues/35).
+
 ## Browser controls and animation
 
 Task [#7](https://github.com/Plasius-LTD/game-runtime/issues/7) adds the lazy

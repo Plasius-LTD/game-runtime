@@ -1,0 +1,39 @@
+# ADR 0009: Portable actor fixture boundary
+
+- Status: Proposed for the first fixture implementation
+- Task: [game-runtime #35](https://github.com/Plasius-LTD/game-runtime/issues/35)
+
+## Decision
+
+Add a source-only actor foundation beside the fixed-step game runtime. Model
+actor identity, continuity reference, embodiments, contexts, authority and
+player focus independently. The world/host supplies trusted bindings; the
+fixture receives no game content, feature flag service, renderer or account
+context. Use the existing pinned `@plasius/schema` package for command parsing
+and explicit checks where the schema can supply defaults. No new dependency or
+change to the released fixed-step player-slot API is required.
+
+Use one direct-action or delegated-goal envelope for scripted, player and NPC
+commands. Order accepted changes on the actor's revision. An admission
+acknowledges a queued intent only; the host authenticates the provider and owns
+game authorization. Each distinct intent gets a queue entry; a retry in the
+same authority and focus does not insert another entry. Focus transfers have
+their own generation, so a delayed proposal does not become valid when the
+actor returns to the same body and context. Accepted entries are retained
+untouched for later revalidation and dispatch.
+
+Keep service attachment and failure handling outside the actor state. Expose
+only the minimal routing view to fixture adapters, never the trusted topology
+or continuity reference. A missing or failing adapter does not alter the
+actor or its admitted queue. The two fixtures validate portable admission
+without depending on MCC rules or the legacy input model.
+
+## Consequences
+
+The source entry point is provisional. The stable npm surface, persistence
+format and application dependencies remain unchanged. Downstream hosts can
+qualify a pinned fixture revision before any supported export is added.
+Provider handover, durable dispatch, retries after dequeue, and world effect
+reconciliation are later actor slices; the fixture must not perform them.
+
+This implements the first slice of the [approved site architecture](https://github.com/Plasius-LTD/plasius-ltd-site/pull/2601).
