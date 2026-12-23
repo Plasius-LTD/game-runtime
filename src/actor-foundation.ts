@@ -106,7 +106,7 @@ export function parseActorCommand(raw: unknown): ActorCommand | null {
     || candidate.type !== "actorCommand" || candidate.version !== "1.0.0"
     || Object.keys(candidate).some((key) => !envelopeKeys.has(key))) return null;
   const ids = [candidate.commandId, candidate.actorId, candidate.providerId, candidate.contextId, candidate.embodimentId];
-  if (!ids.every(isId) || typeof candidate.intent !== "string" || candidate.intent.length === 0
+  if (!ids.every(isId) || typeof candidate.intent !== "string" || candidate.intent.length === 0 || candidate.intent.length > 128
     || (candidate.kind !== "direct-action" && candidate.kind !== "delegate-goal")
     || typeof candidate.authorityEpoch !== "number" || typeof candidate.focusEpoch !== "number"
     || (candidate.expectedRevision !== undefined && typeof candidate.expectedRevision !== "number")) return null;

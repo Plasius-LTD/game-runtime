@@ -16,6 +16,11 @@ function command(actor: ReturnType<typeof createPersistentActor>, commandId = "f
     embodimentId: "body", contextId: "reach", kind: "direct-action", intent: "walk" };
 }
 describe("persistent actor boundary", () => {
+  it("bounds command intent before queuing or restoring work", () => {
+    const actor = createPersistentActor(options());
+    expect(actor.submit({ ...command(actor), intent: "x".repeat(129) }).status).toBe("invalid-command");
+    expect(actor.snapshot().pending).toEqual([]);
+  });
   it("requires a revision and keeps old packets rejected after bounded receipts expire", () => {
     const actor = createPersistentActor(options()), first = command(actor);
     const missing = { ...first } as Partial<typeof first>; delete missing.expectedRevision;
