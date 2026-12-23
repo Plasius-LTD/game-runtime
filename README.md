@@ -393,3 +393,22 @@ Publication remains incomplete until approved CD, provenance, signatures and
 clean consumers are verified. A failure holds release; credentials are never a
 fallback. Package builds, browser/runtime APIs and coverage requirements remain
 unchanged.
+
+## Persistent actor boundary
+
+`@plasius/game-runtime/actors` provides `createPersistentActor`,
+`restorePersistentActor` and separately attachable `createActorPorts`. The
+authenticated host supplies actor/world/continuity identity and bindings. Every
+persistent command requires the current revision from `actor.view()`. Admission
+stages an intent, then `settle(sequence, expectedRevision, "committed" |
+"cancelled")` retires only the queue head. Committed settlement rechecks authority
+and focus; cancellation can retire stale work. No method executes world effects.
+
+Persist `actor.snapshot()` atomically with the host world checkpoint. Restore
+using matching trusted options and a strictly newer authority epoch. Restore
+advances revision/player focus fencing, retains pending work for explicit
+revalidation/cancellation, and never dispatches it. Receipt storage is bounded;
+old packet revisions remain rejected after receipts expire. Ports and world or
+account facts are excluded from snapshots and the minimal routing view. This
+qualifies the source-only foundation from PR39; it does not implement provider
+handover, offline world effects or enable Harmony rollout. See ADR0010.

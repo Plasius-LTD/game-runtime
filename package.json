@@ -30,6 +30,11 @@
       "types": "./dist/browser.d.ts",
       "import": "./dist/browser.js",
       "require": "./dist/browser.cjs"
+    },
+    "./actors": {
+      "types": "./dist/actors.d.ts",
+      "import": "./dist/actors.js",
+      "require": "./dist/actors.cjs"
     }
   },
   "scripts": {
@@ -78,8 +83,10 @@
     "eslint": "^10.7.0",
     "fake-indexeddb": "6.2.8",
     "globals": "^17.7.0",
+    "rolldown": "1.2.16",
     "tsx": "^4.23.1",
     "typescript": "^6.0.3",
+    "vite": "8.1.7",
     "vitest": "^4.1.10"
   },
   "publishConfig": {
@@ -98,8 +105,8 @@
   "overrides": {
     "brace-expansion": "^5.0.9",
     "esbuild": "$esbuild",
-    "minimatch": "11.0.9",
-    "picomatch": "npm:@plasius/glob@1.0.2"
+    "minimatch": "11.0.22",
+    "picomatch": "npm:@plasius/glob@1.1.5"
   },
   "engines": {
     "node": ">=24"

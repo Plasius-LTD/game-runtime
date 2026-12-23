@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add a qualified actors subpath with bounded persistent snapshots, trusted
+  identity restore, newer authority/focus fencing and head-only settlement.
+  Require current revisions for durable commands; keep world effects and ports
+  outside snapshots. Patch existing glob/minimatch development overrides.
+
 - Add source-only actor foundation fixtures for portable identity, multiple
   forms, focus fencing, common command admission and optional service ports (#35).
 
