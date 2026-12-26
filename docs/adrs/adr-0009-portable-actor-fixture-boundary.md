@@ -36,4 +36,12 @@ qualify a pinned fixture revision before any supported export is added.
 Provider handover, durable dispatch, retries after dequeue, and world effect
 reconciliation are later actor slices; the fixture must not perform them.
 
+Before qualification, enforce command text bounds independently of fluent schema
+composition. Optional host-side ports have configurable deadlines and concurrent
+invocation bounds, cancellation and replacement fences. They return safe reasons,
+without altering deterministic actor state. An adapter that ignores cancellation
+continues to occupy its slot until it settles; a timeout cannot manufacture free
+capacity. These are service-call budgets, not the Analyst's complete 250 ms
+decision deadline. Hosts still validate current authority before world effects.
+
 This implements the first slice of the [approved site architecture](https://github.com/Plasius-LTD/plasius-ltd-site/pull/2601).

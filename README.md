@@ -368,7 +368,7 @@ See [ADR 0005](docs/adrs/adr-0005-build-tool-dependency-removal.md) and the
 [removal design](docs/design/build-tool-dependency-removal.md).
 
 The dependency override resolves upstream `picomatch` imports to the verified
-published `@plasius/glob@1.0.2` adapter with its exact Minimatch 11.0.9 engine.
+published `@plasius/glob@1.1.5` adapter with its exact Minimatch 11.0.10 engine.
 That upstream module name remains for compatibility; the installed package,
 integrity and implementation identify Plasius. Regression checks reject the
 original dependency and embedded implementations across all installed code.
@@ -393,3 +393,5 @@ Publication remains incomplete until approved CD, provenance, signatures and
 clean consumers are verified. A failure holds release; credentials are never a
 fallback. Package builds, browser/runtime APIs and coverage requirements remain
 unchanged.
+
+Optional actor service ports accept configurable `timeoutMs` and `maxActive` budgets. Calls pass an abort signal to the adapter and return safe unavailable reasons for cancellation, replacement, timeout, failure or capacity. An uncooperative timed-out invocation retains its slot until it settles. Service budgets do not replace complete action-admission deadlines or authorize world effects.

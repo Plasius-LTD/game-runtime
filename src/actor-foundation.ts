@@ -89,7 +89,7 @@ function parseCommand(raw: unknown): ActorCommand | null {
     || candidate.type !== "actorCommand" || candidate.version !== "1.0.0"
     || Object.keys(candidate).some((key) => !envelopeKeys.has(key))) return null;
   const ids = [candidate.commandId, candidate.actorId, candidate.providerId, candidate.contextId, candidate.embodimentId];
-  if (!ids.every(isId) || typeof candidate.intent !== "string" || candidate.intent.length === 0
+  if (!ids.every(isId) || typeof candidate.intent !== "string" || candidate.intent.length === 0 || candidate.intent.length > 128
     || (candidate.kind !== "direct-action" && candidate.kind !== "delegate-goal")
     || typeof candidate.authorityEpoch !== "number" || typeof candidate.focusEpoch !== "number"
     || (candidate.expectedRevision !== undefined && typeof candidate.expectedRevision !== "number")) return null;
@@ -195,22 +195,61 @@ export function createActorFoundation(options: ActorFoundationOptions) {
 /** Separately attachable service categories; adapters run only in the host. */
 export type ActorPortName = "analyst" | "control" | "animation" | "chat" | "memory" | "learning";
 
-/** Host adapter lookup and failure isolation; this object does not hold actor state. */
-export function createActorPorts<T>() {
-  const services = new Map<ActorPortName, T>();
+/** Safe finite results; diagnostics and actor/world authority stay with the host. */
+export type ActorPortFailure = "missing" | "failed" | "timed-out" | "cancelled" | "replaced" | "busy";
+
+/** Host adapter lookup and bounded failure isolation; this object does not hold actor state. */
+export function createActorPorts<T>(policy: { timeoutMs?: number; maxActive?: number } = {}) {
+  const timeoutMs = policy.timeoutMs ?? 1000;
+  const maxActive = policy.maxActive ?? 8;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 300000
+    || !Number.isSafeInteger(maxActive) || maxActive < 1 || maxActive > 256) {
+    throw new TypeError("invalid-actor-port-policy");
+  }
+  const services = new Map<ActorPortName, { port: T; lifetime: AbortController }>();
+  let active = 0;
   return {
-    attach(key: ActorPortName, port: T) { services.set(key, port); },
-    detach(key: ActorPortName) { services.delete(key); },
-    async call<R>(key: ActorPortName, invoke: (port: T) => R | Promise<R>): Promise<
+    attach(key: ActorPortName, port: T) {
+      services.get(key)?.lifetime.abort();
+      services.set(key, { port, lifetime: new AbortController() });
+    },
+    detach(key: ActorPortName) { services.get(key)?.lifetime.abort(); services.delete(key); },
+    async call<R>(key: ActorPortName, invoke: (port: T, signal: AbortSignal) => R | Promise<R>, signal?: AbortSignal): Promise<
       | { readonly status: "available"; readonly value: R }
-      | { readonly status: "unavailable"; readonly reason: "missing" | "failed" }
+      | { readonly status: "unavailable"; readonly reason: ActorPortFailure }
     > {
-      const port = services.get(key);
-      if (port === undefined) return { status: "unavailable", reason: "missing" };
-      try {
-        return { status: "available", value: await invoke(port) };
-      } catch {
-        return { status: "unavailable", reason: "failed" };
+      const unavailable = (reason: ActorPortFailure) => ({ status: "unavailable" as const, reason });
+      if (signal?.aborted) return unavailable("cancelled");
+      const service = services.get(key);
+      if (service === undefined || service.port === undefined) return unavailable("missing");
+      if (active >= maxActive) return unavailable("busy");
+      const controller = new AbortController();
+      let stopped: ActorPortFailure | undefined;
+      let interrupt!: (value: ReturnType<typeof unavailable>) => void;
+      const cancelled = new Promise<ReturnType<typeof unavailable>>((resolve) => { interrupt = resolve; });
+      const stop = (reason: ActorPortFailure) => {
+        if (stopped) return;
+        stopped = reason; interrupt(unavailable(reason)); controller.abort();
+      };
+      const cancel = () => stop("cancelled");
+      const replace = () => stop("replaced");
+      signal?.addEventListener("abort", cancel, { once: true });
+      service.lifetime.signal.addEventListener("abort", replace, { once: true });
+      const timer = setTimeout(() => stop("timed-out"), timeoutMs);
+      active++;
+      const work = Promise.resolve().then(() => {
+        if (controller.signal.aborted) return unavailable(stopped!);
+        return Promise.resolve(invoke(service.port, controller.signal)).then(
+          (value) => stopped ? unavailable(stopped) : { status: "available" as const, value },
+        );
+      }).catch(() => unavailable(stopped ?? "failed"));
+      // A timeout is not proof that work stopped. Keep its slot until actual settlement.
+      void work.then(() => { active--; });
+      try { return await Promise.race([work, cancelled]); }
+      finally {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", cancel);
+        service.lifetime.signal.removeEventListener("abort", replace);
       }
     },
   };
