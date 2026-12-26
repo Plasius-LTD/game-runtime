@@ -5,6 +5,9 @@
 - Document the planned actor memory/private-recall and shared source-retention
   boundary before knowledge implementation and contract stabilization (#37).
 
+- Preserve retained operation outcomes, closed-goal provenance and archive
+  references during provisional control schema migration (#36).
+
 - Bind source-private control outcomes to original operation issue time,
   retaining that bound across retries and explicit draft1.1 history migration
   without rolling back work, authority, consent or logical time (#36).

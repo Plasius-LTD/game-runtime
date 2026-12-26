@@ -470,6 +470,11 @@ retained-history migration; never invent missing issue times. Migration preserve
 the foundation actor, accepted work, clock and control/consent generations.
 No supported actor entry or live checkpoint format has been released yet.
 
+Provisional control migrations also preserve completed operation outcomes,
+source/chooser provenance, closed goals and archive references. A valid new
+structure does not authorize loss of retained history; explicit migration can
+add issue metadata but cannot substitute for an accepted archive transition.
+
 ## Provisional memory design
 
 Task37 prepares the separate recall/belief module and private-origin projection

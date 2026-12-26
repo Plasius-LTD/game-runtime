@@ -993,6 +993,15 @@ function validOutput(v: unknown): boolean {
     return validProvenance(v as unknown as Work) && id(v.originProviderId);
   return exact(v, ["operationId", "commandSequence", "phaseRef", "targetRef"]);
 }
+/** A schema may add metadata, but cannot invent, drop or rewrite issued history. */
+function preservesOperationHistory(previous: unknown, next: unknown): boolean {
+  if (!own(previous) || !own(next) || canonical(Object.keys(previous).sort()) !== canonical(Object.keys(next).sort()))
+    return false;
+  return Object.entries(previous).every(([key, before]) => {
+    const after = next[key];
+    return own(before) && own(after) && Object.entries(before).every(([field, value]) => Object.hasOwn(after, field) && canonical(value) === canonical(after[field]));
+  });
+}
 export type ActorControlMigrations = Readonly<Record<string, (previous: unknown) => unknown>>;
 /** Explicit pure migrations run on detached values; no implicit repair or effects. */
 export function restoreActorControl(options: ActorControlOptions, snapshot: unknown, ports: Ports = {}, migrations: ActorControlMigrations = {}) {
@@ -1008,7 +1017,8 @@ export function restoreActorControl(options: ActorControlOptions, snapshot: unkn
       if (!own(candidate)) invalidSnapshot();
       const migrated = candidate;
       if (canonical(previous.actor) !== canonical(migrated.actor)
-        || ["at", "mode", "playerAssociated", "consentEpoch", "taskGeneration", "activeGoal", "consent"].some(key => canonical(previous[key]) !== canonical(migrated[key]))) invalidSnapshot();
+        || ["at", "mode", "playerAssociated", "consentEpoch", "taskGeneration", "activeGoal", "consent", "goals", "work", "receipts", "archiveRef"].some(key => canonical(previous[key]) !== canonical(migrated[key]))
+        || !preservesOperationHistory(previous.operations, migrated.operations)) invalidSnapshot();
     }
     controller.load(candidate);
     return controller;
