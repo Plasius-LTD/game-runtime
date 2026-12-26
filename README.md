@@ -80,6 +80,19 @@ output must validate under the current rules. Unknown versions remain rejected.
 Keep the original checkpoint when restoration fails. A valid checkpoint is not
 proof of server authority or entitlement.
 
+## Portable actor fixtures
+
+The provisional actor foundation lives in source, separate from the published
+fixed-step, browser and save APIs. Run `npm exec -- vitest run tests/actor-foundation.test.ts`
+to exercise the same actor contracts in two headless worlds, including multiple
+embodiments, one player focus, input validation, and optional service failure.
+
+The fixture checks admission only. The host owns authorization and lifecycle
+inputs. A queued command does not run a world effect. Review the contracts
+against pinned downstream fixtures before adding a stable package export.
+See [ADR 0009](docs/adrs/adr-0009-portable-actor-fixture-boundary.md) and
+[Task #35](https://github.com/Plasius-LTD/game-runtime/issues/35).
+
 ## Browser controls and animation
 
 Task [#7](https://github.com/Plasius-LTD/game-runtime/issues/7) adds the lazy
@@ -355,7 +368,7 @@ See [ADR 0005](docs/adrs/adr-0005-build-tool-dependency-removal.md) and the
 [removal design](docs/design/build-tool-dependency-removal.md).
 
 The dependency override resolves upstream `picomatch` imports to the verified
-published `@plasius/glob@1.0.2` adapter with its exact Minimatch 11.0.9 engine.
+published `@plasius/glob@1.1.5` adapter with its exact Minimatch 11.0.10 engine.
 That upstream module name remains for compatibility; the installed package,
 integrity and implementation identify Plasius. Regression checks reject the
 original dependency and embedded implementations across all installed code.
@@ -380,3 +393,7 @@ Publication remains incomplete until approved CD, provenance, signatures and
 clean consumers are verified. A failure holds release; credentials are never a
 fallback. Package builds, browser/runtime APIs and coverage requirements remain
 unchanged.
+
+Optional actor service ports accept configurable `timeoutMs` and `maxActive` budgets. Calls pass an abort signal to the adapter and return safe unavailable reasons for cancellation, replacement, timeout, failure or capacity. An uncooperative timed-out invocation retains its slot until it settles. Service budgets do not replace complete action-admission deadlines or authorize world effects.
+
+Source-private actor checkpoint fixtures exercise malformed restore, exhausted counters and preservation of pending receipts. They are qualification harnesses; no `actors` package subpath is published by this foundation change.

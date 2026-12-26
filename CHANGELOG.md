@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Exercise source-private actor checkpoint boundaries, including exhausted revisions/focus and pending-receipt retention, before stable entry qualification (#35/#40).
+
+- Qualify the published Glob1.1.5/Minimatch11.0.10 adapter and pin Vite8.3.7 to remove observed development dependency advisories without restoring Picomatch (#35).
+
+- Enforce provisional command text bounds and finite, cancellable actor service calls with outstanding-work limits and replacement fences (#35).
+
+- Add source-only actor foundation fixtures for portable identity, multiple
+  forms, focus fencing, common command admission and optional service ports (#35).
+
 ## [0.3.0] - 2026-12-02
 
 - Add opt-in context-sensitive pointer taps/swipes and calibrated tablet tilt or
