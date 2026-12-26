@@ -1,9 +1,12 @@
 # ADR 0012: Actor memory, private origin and replayed recall
 
-Status: Proposed for Task37, Story site2609 / Feature2604 / Epic2602.
-The stored `harmony.actor.knowledge.enabled` prerequisite must be deployed and
-verified off before source implementation. This design preparation does not
-assert that memory reducers, a durable memory service or a supported export exist.
+Status: Implemented provisionally in source for Task37, Story site2609 /
+Feature2604 / Epic2602; stable export and host qualification pending.
+The knowledge prerequisite shipped through sitePR2689, exact-main CI51993453595
+and approved production CD52002136618. Native stored
+`harmony.actor.knowledge.enabled` was verified disabled/default-disabled/0%
+before source implementation. No durable memory service or supported export is
+claimed by the pure reducer.
 
 ## One actor, separate knowledge values
 
@@ -115,3 +118,36 @@ retained-history migration that preserves actor identity, accepted queue, consen
 generations, pending effects and clock. Keep existing runtime exports compatible.
 This design leaves game weights, capacity and retention values configurable and
 preserves the Analyst's90% confidence, complete250ms deadline and accuracy gates.
+
+## Current source contract
+
+Memory page/input/accepted-record draft1.0 is source-private. The implementation
+reuses the runtime's bounded JSON serializer and shares the non-executing JSON
+guard with control. Policies bind an explicit time axis, integer recall cap and
+weights, rational linear decay, compaction threshold and page budgets. Saturation
+and compaction retain the appropriate fractional decay baseline. An alternate
+curve requires an explicit supported policy/format migration; a policy label
+alone cannot reinterpret retained state.
+
+Each accepted contribution has an independently admitted journal generation,
+sequence/event identity, public evidence identity and private origin. Source
+sequence must advance beyond the current page cursor. A durable host journal
+enforces original event identity beyond bounded pages and verifies source access;
+the reducer is not that admission authority. A withdrawal names exact accessible
+evidence and invalidates dependent summaries/beliefs without restoring the old
+evidence if a later correction is withdrawn. Tombstone overflow rejects the
+complete operation; host generation/rebuild policies handle longer histories.
+
+Control draft1.2 adds a bounded continuity-reference map, with exact-root
+preconditions, source generation/cursor fencing and independent world-authorised
+publication. Pure preparation never commits its outputs. The host stages verified
+immutable pages and uses the same actor revision to publish the manifest; recall
+must use that current authenticated manifest revision, not a caller-selected old
+page. The existing actor view does not expose these private references.
+
+The implementation tests deterministic replay, stale/failed publication and
+projection without introducing a storage adapter. V16–V21's canonical concept and
+behaviour assertions require Task38 and their later combined qualification;
+preserving concept links here does not claim those values already exist. Actual
+Blob/Cosmos composition, typed-journal release and live host adoption remain their
+tracked prerequisites before the full memory slice is delivered.

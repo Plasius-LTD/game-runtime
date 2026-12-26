@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
-- Document the planned actor memory/private-recall and shared source-retention
-  boundary before knowledge implementation and contract stabilization (#37).
+- Add source-private bounded weighted memory pages, fallible evidence-linked
+  beliefs, explicit fractional decay, revision-guarded sourced compaction and
+  withdrawal/replay. Keep real origins outside cognitive views and publish
+  staged roots through the same actor revision under provisional control1.2;
+  no stable export or live service is enabled (#37).
 
 - Preserve retained operation outcomes, closed-goal provenance and archive
   references during provisional control schema migration (#36).

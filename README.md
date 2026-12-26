@@ -461,13 +461,19 @@ accuracy gates are unchanged. Neutral world fixtures cover conflicting writers,
 failed writes, lost acknowledgements, shared resources and replay. They are not
 production storage, live model or gameplay load qualification.
 
-The source-only control snapshot/record draft is now `1.1.0`: each operation
+The source-only control snapshot/record draft is now `1.2.0`: each operation
 retains its original `issuedAt` on the accepted logical clock. Receipts must
 fall between original issue and accepted receipt time. Retries keep that first
 issue bound so genuine late outcomes remain reconcilable. Input and foundation
 formats remain unchanged. Unsupported draft1.0 data requires explicit trusted
 retained-history migration; never invent missing issue times. Migration preserves
 the foundation actor, accepted work, clock and control/consent generations.
+Draft1.2 adds bounded private continuity references to the same accepted actor
+revision. A world-authorised compare-and-replace records an immutable root,
+schema/policy versions and source generation/cursor without changing FIFO or
+granting a service access to the root. Same-generation revisions advance and
+cursors cannot regress. Explicit older-draft migration preserves all existing
+references; absence of a legacy reference map permits only an empty map.
 No supported actor entry or live checkpoint format has been released yet.
 
 Provisional control migrations also preserve completed operation outcomes,
@@ -475,10 +481,43 @@ source/chooser provenance, closed goals and archive references. A valid new
 structure does not authorize loss of retained history; explicit migration can
 add issue metadata but cannot substitute for an accepted archive transition.
 
-## Provisional memory design
+## Provisional actor memory qualification
 
-Task37 prepares the separate recall/belief module and private-origin projection
-under [ADR0012](docs/adrs/adr-0012-actor-memory-and-private-recall.md). This is
-design preparation; implementation waits for the deployed, verified-off knowledge
-control. Raw source storage remains in shared storage/RAG contracts, and memory
-links to canonical Task38 concept understanding rather than duplicating it.
+Task37 adds source-private bounded recall/belief pages under
+[ADR0012](docs/adrs/adr-0012-actor-memory-and-private-recall.md), following the
+deployed, verified-off knowledge control. This is provisional source qualification,
+not a supported package export or a live memory service. Raw source storage stays
+in shared storage/RAG contracts; memory links to canonical Task38 concepts rather
+than duplicating understanding, behaviour or mastery.
+
+The game explicitly supplies the time axis, recall weights/cap, integer decay
+fraction, compaction threshold and all working-set budgets. Contributions can
+combine witnessing, experience and learning. Distinct new evidence can reinforce;
+redelivered source identities cannot. Accepted times never run backwards, and
+fractional decay is preserved across updates and compaction. Beliefs retain
+supporting/contradicting evidence and remain fallible. Recall decay has no concept
+or world-effect write.
+
+Preparation validates a detached page against actor/world/page identity, parent
+revision, schema, exact policy and current source generation. Compaction requires
+exact source revisions, carries attribution/uncertainty/concept links and records
+the accepted summary with private lineage. Authorised evidence withdrawal removes
+dependent beliefs and invalidates affected summaries while preserving later
+independent contributions. Bounded tombstones prevent reusing withdrawn evidence;
+the host's durable journal/generation fence remains responsible beyond that page.
+
+The host stages immutable pages, then atomically publishes their manifest through
+the actor's continuity revision using existing conditional-store protocols. A
+prepared page alone is not visible memory. Recall checks the current authenticated
+manifest revision and returns a detached, bounded projection with explicit
+omissions; it excludes true origin, controller and journal/lineage addresses.
+Rebuild and cold traversal are background work. Replay needs its retained page
+baseline and ordered accepted records; it never calls a summarizer or provider,
+and cannot recover erased or missing history. Page JSON uses the existing 256KiB
+serializer boundary with depth/member limits. All count limits are explicit and
+fail atomically instead of dropping retained state to fit.
+
+Current tests prove reducer/replay and simulated publication behavior. Actual
+storage/hosting, canonical concepts and cross-system V/C qualification remain
+separate delivery gates. Runtime/services/knowledge rollout stays off; the90%
+confidence, complete250ms deadline and existing accuracy checks are unchanged.
