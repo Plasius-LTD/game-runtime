@@ -526,3 +526,46 @@ Current tests prove reducer/replay and simulated publication behavior. Actual
 storage/hosting, canonical concepts and cross-system V/C qualification remain
 separate delivery gates. Runtime/services/knowledge rollout stays off; the90%
 confidence, complete250ms deadline and existing accuracy checks are unchanged.
+
+## Provisional concepts and behaviour
+
+Task38 implements source-private concept and behaviour pages under
+[ADR0013](docs/adrs/adr-0013-actor-concepts-and-behaviour.md), following the
+qualified memory/control main. No supported actor export or learning service is
+enabled by these reducers.
+
+Each concept has one earned integer value on the configured scale, an immutable
+definition reference and sourced accepted outcomes. The world owns rates,
+complexity/fundamentality, observable prerequisites and study admission. The core
+checks exact prior value/revision and retains the accepted result; it does not
+evaluate MCC laws or treat a model's proposed receipt as authority. Study and
+experience preserve accumulated evidence. Explicit corrective evidence may revise
+understanding and replace its basis without changing recall, beliefs, behaviour
+or previously verified mastery. Time alone cannot reduce understanding.
+
+Behaviour pages retain bounded classified signals and original chooser/input/
+outcome/context references. Deterministic weighted aggregates express tendencies,
+without awarding skills, items or world facts. Character views may include admitted
+NPC/AI experience. Player-emulation views use direct player choices and separately
+attributed human approvals, excluding delegated AI, native NPC, script, reflex and
+simulation choices from human ground truth. Withdrawing evidence recomputes the
+aggregate; bounded tombstones and durable source-generation fences prevent
+resurrection. Method/policy changes require an explicit compatible rebuild rather
+than silently reinterpreting an old profile.
+
+The host can publish related pages together through one immutable knowledge
+manifest on the same actor revision. It authenticates scope and the exact loaded
+artifacts against that committed manifest, then supplies each component's current
+revision to its detached projection. A numeric revision alone is not storage
+authentication. Views exclude private origin, source-store addresses and world
+receipts; returned omissions are explicit. Source/reference/count/byte limits and
+safe aggregate arithmetic reject the whole preparation on exhaustion. Ordered
+retained replay makes no model, classifier, learning-policy or world call.
+
+Neutral fixtures exercise fully-understood prerequisite portions, differing rates,
+combined learning, and a power-seeking actor mastering delicate magic through
+suitable study/practice. The composed fixture preserves concepts through memory
+decay, embodiment changes and consented NPC control, retaining FIFO and separating
+the clone's own choices from player evidence. These are provisional contract
+fixtures; live source authority, MCC feasibility/mastery, storage/host adoption,
+service consumption and release qualification remain delivery gates.
