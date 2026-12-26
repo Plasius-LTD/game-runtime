@@ -21,6 +21,29 @@ from Task38 without creating a second understanding value. Belief confidence is
 not world truth; neither memory nor understanding grants an ability. Behaviour,
 concepts, verified mastery and resource eligibility remain distinct concerns.
 
+## Bounded pages and one publication boundary
+
+The base specification permits paged collections and durable references. Do not
+copy lifetime memories, every concept or raw conversations into the bounded
+control snapshot. Pure reducers operate on explicit bounded memory pages. The
+same actor's continuity record references their committed roots and records the
+accepted parent revision, source cursor/generation and policy versions. Page
+revisions do not create another actor authority or command queue.
+
+The host stages verified immutable page outcomes using qualified storage, then
+conditionally publishes their references with the actor's accepted revision.
+Uncommitted/orphan pages are not visible memory; a failed or uncertain parent
+commit cannot replace a good view. Reuse existing conditional-store, receipt and
+outbox protocols instead of adding a private persistence engine or asserting a
+cross-store transaction. Host admission authenticates ownership and the page
+baseline; a caller-supplied reference is not permission to load private data.
+
+Retain the matching page baselines and accepted outputs needed for the declared
+replay window. Replay consumes those records/references without regenerating a
+summary or recovering erased sources. Cold-source traversal and ordered rebuild
+staging are bounded background work. Warm recall returns only the authorized
+active view; it does not scan a lifetime archive inside the250ms action path.
+
 ## Source authority and storage reuse
 
 The trusted host admits versioned actor/world-scoped source contributions and
