@@ -526,3 +526,8 @@ Current tests prove reducer/replay and simulated publication behavior. Actual
 storage/hosting, canonical concepts and cross-system V/C qualification remain
 separate delivery gates. Runtime/services/knowledge rollout stays off; the90%
 confidence, complete250ms deadline and existing accuracy checks are unchanged.
+
+Task38's [concept/behaviour design](docs/adrs/adr-0013-actor-concepts-and-behaviour.md)
+keeps canonical earned understanding, sourced behaviour and world-authorised
+mastery distinct. Implementation and combined qualification follow the memory
+source gates; the design does not enable a learning service or add an export.

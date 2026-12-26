@@ -14,3 +14,4 @@
 - [ADR0011: Actor control, consent and effect replay](adr-0011-actor-control-and-effect-replay.md)
 
 - [ADR0012: Actor memory, private origin and replayed recall](adr-0012-actor-memory-and-private-recall.md)
+- [ADR0013: Canonical concepts and separate behaviour evidence](adr-0013-actor-concepts-and-behaviour.md)
