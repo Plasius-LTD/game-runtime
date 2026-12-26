@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import { createActorControl, replayActorControl, restoreActorControl } from "../src/actor-control.js";
-import type { ActorControlDecision, ActorControlInput } from "../src/actor-control.js";
+import type { ActorControlDecision, ActorControlInput, ActorControlOptions } from "../src/actor-control.js";
 
 const body = { embodimentId: "body", contextId: "present" };
 const options = () => ({ actor: { actorId: "actor", worldId: "island", rulesVersion: "v1", continuityRef: "continuity", authority: { providerId: "player", kind: "player" as const, epoch: 1 }, embodiments: [{ id: "body", kind: "physical" as const }], contexts: ["present"], bindings: [body], initialFocus: body, queueLimit: 4 }, policyVersion: "fixture-v1", completionProviderId: "completion", maxContinuityRefs: 2 });
 const root = (revision = 1, sourceCursor = 1, sourceGeneration = 1) => ({ reference: "private-memory-root-" + sourceGeneration + "-" + revision, revision, schemaVersion: "1.0.0", policyVersion: "memory-v1", sourceGeneration, sourceCursor });
-function fixture(allowed = true, source: "world" | "npc" = "world") {
-  const config = options();let n = 0;
+function fixture(allowed = true, source: "world" | "npc" = "world", defaults = false) {
+  const config: ActorControlOptions = options();if (defaults) delete config.maxContinuityRefs;let n = 0;
   const control = createActorControl(config, { authorize(input, view): ActorControlDecision { return { allowed, actorId: input.actorId, worldId: input.worldId, requestId: input.id, policyVersion: config.policyVersion,
     providerId: input.operation.kind === "command" ? view.providerId : "world", decisionProviderId: "verified-host", source: input.operation.kind === "command" ? "player" : source,
     origin: input.operation.kind === "command" ? "direct-player" : source, reference: "host-proof-" + input.id }; } });
@@ -43,6 +43,14 @@ it("fences old baselines, source cursors, erasure generations and immutable refe
 it("bounds continuity roots without retiring retained state", () => {
   const f = fixture();f.accept({ kind: "continuity", slot: "memory", expected: null, next: root() });f.accept({ kind: "continuity", slot: "concepts", expected: null, next: root() });
   const before = f.control.snapshot();expect(f.control.apply(f.packet({ kind: "continuity", slot: "behaviour", expected: null, next: root() })).status).toBe("capacity");expect(f.control.snapshot()).toEqual(before);
+});
+it("validates restored continuity maps and uses the explicit default budget", () => {
+  const f = fixture(true, "world", true);f.accept({ kind: "continuity", slot: "memory", expected: null, next: root() });
+  expect(restoreActorControl(f.config, f.control.snapshot()).snapshot()).toEqual(f.control.snapshot());
+  for (const continuity of [null, { memory: { ...root(), sourceGeneration: 0 } }, { "bad/key": root() }]) {
+    expect(() => restoreActorControl(f.config, { ...f.control.snapshot(), continuity })).toThrow("invalid-actor-control-snapshot");
+  }
+  const bounded = fixture();expect(() => restoreActorControl(bounded.config, { ...bounded.control.snapshot(), continuity: { a: root(), b: root(), c: root() } })).toThrow("invalid-actor-control-snapshot");
 });
 it("requires explicit old-draft migration and cannot mint knowledge references during migration", () => {
   const f = fixture();f.accept({ kind: "command", commandKind: "direct-action", intent: "inspect", target: body, phases: ["perform"], targetRef: null });

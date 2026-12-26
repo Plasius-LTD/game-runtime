@@ -223,4 +223,72 @@ describe("actor memory pages and fallible recall", () => {
     expect(replayActorMemory(f.config, f.records)).toEqual(f.page());
   });
 
+  it("sanitizes invalid policy, non-JSON state and oversized input failures", () => {
+    for (const invalid of [null, {}, { ...options(), extra: true }, { ...options(), identity: null },
+      { ...options(), policy: { ...policy, decayDenominator: 0 } }]) {
+      expect(() => createActorMemoryPage(invalid as unknown as ReturnType<typeof options>)).toThrow("invalid-actor-memory-policy");
+    }
+    const f = fixture();expect(() => restoreActorMemoryPage(f.config, { secret: () => "private" })).toThrow("invalid-actor-memory-snapshot");
+    expect(() => restoreActorMemoryPage(null as unknown as ReturnType<typeof options>, f.page())).toThrow("invalid-actor-memory-snapshot");
+    expect(f.apply(() => "private").status).toBe("invalid-input");expect(f.apply("x".repeat(300000)).status).toBe("capacity");
+    expect(() => restoreActorMemoryPage(f.config, { ...f.page(), at: 1 })).toThrow("invalid-actor-memory-snapshot");
+  });
+
+  it("validates retained summary and belief evidence instead of trusting serialized derived data", () => {
+    const f = fixture();f.accept(contribution("trace", "evidence-1"), 0, 1);f.accept({ kind: "decay" }, 100);f.accept(compact(f, ["trace"]));
+    f.accept({ kind: "belief", id: "light", claim: "Seems bright", confidence: 0.5, supporting: ["evidence-1"], contradicting: [] }, 100, 2);
+    const saved = structuredClone(f.page());
+    const corruptions = [
+      (p: typeof saved) => { p.traces.summary!.summary!.base.recall = 101; },
+      (p: typeof saved) => { p.traces.summary!.summary!.attributions.push({ ...p.traces.summary!.summary!.attributions[0]! }); },
+      (p: typeof saved) => { p.traces.summary!.summary!.attributions[0]!.id = "summary"; },
+      (p: typeof saved) => { p.beliefs.light!.confidence = -1; }
+    ];
+    for (const corrupt of corruptions) { const page = structuredClone(saved);corrupt(page);expect(() => restoreActorMemoryPage(f.config, page)).toThrow("invalid-actor-memory-snapshot"); }
+    expect(f.page()).toEqual(saved);
+  });
+
+  it("rejects malformed maintenance, belief and withdrawal proposals while preserving valid evidence", () => {
+    const f = fixture();f.accept(contribution("trace", "evidence-1"), 0, 1);const before = structuredClone(f.page());
+    for (const operation of [{ kind: "decay", extra: true }, { kind: "belief", id: "light", claim: "Bright", confidence: 0.5, supporting: ["evidence-1"], contradicting: ["evidence-1"] },
+      { kind: "withdraw", evidenceIds: [] }, { ...compact(f, ["trace"]), sources: [] }]) {
+      expect(f.apply(f.packet(operation)).status).toBe("invalid-input");expect(f.page()).toEqual(before);
+    }
+    expect(f.apply(f.packet({ kind: "decay" }, 0, 2)).status).toBe("invalid-input");
+    expect(f.apply(f.packet({ ...compact(f, ["trace"]), summaryId: "evidence-1" })).status).toBe("stale-source");
+    expect(f.apply(f.packet(compact(f, ["trace"]))).status).toBe("stale-source");
+    expect(f.apply(f.packet(compact(f, ["missing"], [1]))).status).toBe("stale-source");
+    const config = options();config.policy.limits.references = 1;const limited = fixture(config);limited.accept(contribution("trace", "evidence-1"), 0, 1);
+    expect(limited.apply(limited.packet({ ...contribution("trace", "evidence-2"), conceptRefs: ["heat"] }, 0, 2)).status).toBe("capacity");
+  });
+
+  it("retains unaffected summary baselines and beliefs while withdrawing an unrelated saturated experience", () => {
+    const config = options();config.policy.recallCap = 10;const f = fixture(config);
+    f.accept(contribution("first", "evidence-1"), 0, 1);f.accept({ kind: "decay" }, 100);f.accept(compact(f, ["first"]));
+    f.accept(contribution("summary", "evidence-2"), 100, 2);f.accept(contribution("summary", "evidence-3"), 100, 3);
+    f.accept(contribution("unrelated", "evidence-4"), 100, 4);f.accept({ kind: "belief", id: "light", claim: "Seems bright", confidence: 0.5, supporting: ["evidence-1"], contradicting: [] }, 100, 5);
+    f.accept({ kind: "withdraw", evidenceIds: ["evidence-4"] }, 100, 6);
+    expect(f.view().memories[0]).toMatchObject({ id: "summary", derived: true, recall: 10 });expect(f.view().beliefs).toHaveLength(1);
+    expect(replayActorMemory(f.config, f.records)).toEqual(f.page());
+  });
+
+  it("compacts nested summaries with lineage and rejects attribution overflow atomically", () => {
+    const config = options();config.policy.compactBelow = 20;const f = fixture(config);
+    f.accept(contribution("witness", "evidence-1", ["witnessing"]), 0, 1);f.accept(contribution("experience", "evidence-2"), 0, 2);
+    f.accept(compact(f, ["witness", "experience"]));expect(f.view().memories[0]!.recall).toBe(9);
+    f.accept({ ...compact(f, ["summary"]), summaryId: "nested" });expect(f.view().memories[0]!.attributions.map(a => a.id)).toEqual(["evidence-1", "evidence-2", "summary"]);
+    expect(replayActorMemory(f.config, f.records)).toEqual(f.page());
+    const limitedConfig = options();limitedConfig.policy.limits.references = 2;const limited = fixture(limitedConfig);
+    limited.accept(contribution("trace", "evidence-1"), 0, 1);limited.accept(contribution("trace", "evidence-2"), 0, 2);limited.accept({ kind: "decay" }, 200);limited.accept(compact(limited, ["trace"]));
+    const before = structuredClone(limited.page());expect(limited.apply(limited.packet({ ...compact(limited, ["summary"]), summaryId: "nested" })).status).toBe("capacity");expect(limited.page()).toEqual(before);
+  });
+
+  it("orders unequal recall and multiple fallible beliefs deterministically", () => {
+    for (const names of [["z", "a"], ["a", "z"]]) {
+      const f = fixture();f.accept(contribution("witness", "evidence-1", ["witnessing"]), 0, 1);f.accept(contribution("experience", "evidence-2"), 0, 2);
+      names.forEach((name, n) => f.accept({ kind: "belief", id: name, claim: "An uncertain claim", confidence: 0.5, supporting: ["evidence-1"], contradicting: [] }, 0, n + 3));
+      expect(f.view().memories.map(m => m.id)).toEqual(["experience", "witness"]);expect(f.view().beliefs.map(b => b.id)).toEqual(["a", "z"]);
+    }
+  });
+
 });
