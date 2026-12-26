@@ -7,6 +7,8 @@
   Require current revisions for durable commands; keep world effects and ports
   outside snapshots. Patch existing glob/minimatch development overrides.
 
+- Exercise source-private actor checkpoint boundaries, including exhausted revisions/focus and pending-receipt retention, before stable entry qualification (#35/#40).
+
 - Qualify the published Glob1.1.5/Minimatch11.0.10 adapter and pin Vite8.3.7 to remove observed development dependency advisories without restoring Picomatch (#35).
 
 - Enforce provisional command text bounds and finite, cancellable actor service calls with outstanding-work limits and replacement fences (#35).

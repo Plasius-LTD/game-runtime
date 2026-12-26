@@ -67,4 +67,35 @@ describe("persistent actor boundary", () => {
     for (const invalid of cases) expect(() => restorePersistentActor(trusted, invalid)).toThrow("invalid-actor-snapshot");
     expect(() => restorePersistentActor(options(), raw)).toThrow("invalid-actor-snapshot");
   });
+  it("rejects malformed topology, focus, receipts and queued authority while preserving the original baseline", () => {
+    const actor = createPersistentActor(options());actor.submit(command(actor));const original = actor.snapshot();
+    const trusted = { ...options(), authority: { ...options().authority, epoch: 2 } };
+    const variants: ((s: { -readonly [K in keyof typeof original]: (typeof original)[K] }) => void)[] = [
+      s => { s.contexts = [] as never; },
+      s => { s.authority = null as never; },
+      s => { s.focusEpoch = 0 as never; },
+      s => { s.focusEpoch = Number.MAX_SAFE_INTEGER as never; },
+      s => { s.focus = { embodimentId: "foreign", contextId: "reach" } as never; },
+      s => { s.seenCommandIds = [""] as never; },
+      s => { s.seenCommandIds = [] as never; },
+      s => { s.pending[0]!.command = { ...s.pending[0]!.command, type: "foreign" } as never; },
+      s => { s.pending[0]!.command = { ...s.pending[0]!.command, expectedRevision: 1 }; },
+      s => { s.pending[0]!.command = { ...s.pending[0]!.command, actorId: "foreign" }; },
+      s => { s.pending[0]!.command = { ...s.pending[0]!.command, authorityEpoch: 2 }; },
+      s => { s.pending[0]!.command = { ...s.pending[0]!.command, providerId: "foreign" }; },
+      s => { s.pending[0]!.command = { ...s.pending[0]!.command, focusEpoch: 2 }; },
+      s => { s.pending[0]!.command = { ...s.pending[0]!.command, focusEpoch: 0 }; },
+      s => { s.pending[0]!.command = { ...s.pending[0]!.command, embodimentId: "foreign" }; },
+    ];
+    for (const mutate of variants) { const snapshot = structuredClone(original);mutate(snapshot);expect(() => restorePersistentActor(trusted, snapshot)).toThrow("invalid-actor-snapshot"); }
+    expect(actor.snapshot()).toEqual(original);
+  });
+  it("restores non-player and unfocused baselines without inventing player focus", () => {
+    const npcOptions = { ...options(), initialFocus: null, authority: { providerId: "npc-provider", kind: "npc" as const, epoch: 1 } };
+    const actor = createPersistentActor(npcOptions), snapshot = actor.snapshot(), trusted = { ...npcOptions, authority: { ...npcOptions.authority, epoch: 2 } };
+    expect(restorePersistentActor(trusted, snapshot).view()).toMatchObject({ focus: null, focusEpoch: 0, authorityEpoch: 2 });
+    for (const invalid of [{ ...snapshot, focusEpoch: 1 }, { ...snapshot, focus: { embodimentId: "body", contextId: "reach" } }]) expect(() => restorePersistentActor(trusted, invalid)).toThrow("invalid-actor-snapshot");
+    const player = createPersistentActor(options());player.moveFocus(1, null);expect(restorePersistentActor({ ...options(), authority: { ...options().authority, epoch: 2 } }, player.snapshot()).view().focus).toBeNull();
+  });
+
 });

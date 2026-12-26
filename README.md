@@ -414,3 +414,5 @@ qualifies the source-only foundation from PR39; it does not implement provider
 handover, offline world effects or enable Harmony rollout. See ADR0010.
 
 Optional actor service ports accept configurable `timeoutMs` and `maxActive` budgets. Calls pass an abort signal to the adapter and return safe unavailable reasons for cancellation, replacement, timeout, failure or capacity. An uncooperative timed-out invocation retains its slot until it settles. Service budgets do not replace complete action-admission deadlines or authorize world effects.
+
+Source-private actor checkpoint fixtures exercise malformed restore, exhausted counters and preservation of pending receipts. They are qualification harnesses; no `actors` package subpath is published by this foundation change.

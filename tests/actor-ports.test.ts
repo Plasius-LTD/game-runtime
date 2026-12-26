@@ -36,6 +36,28 @@ describe("bounded optional actor ports", () => {
     await expect(ports.call("memory", () => { throw Error("private diagnostic"); })).resolves.toEqual({ status: "unavailable", reason: "failed" });
     await expect(ports.call("memory", async () => { throw Error("private async diagnostic"); })).resolves.toEqual({ status: "unavailable", reason: "failed" });
   });
+  it("rejects work cancelled before dispatch and tolerates overlapping cancellation sources", async () => {
+    const ports = createActorPorts<string>();ports.attach("memory", "one");const before = new AbortController(), invoke = vi.fn(() => "unstarted");
+    const pending = ports.call("memory", invoke, before.signal);before.abort();await expect(pending).resolves.toMatchObject({ reason: "cancelled" });expect(invoke).not.toHaveBeenCalled();
+    const active = new AbortController();const overlapping = ports.call("memory", (_p, signal) => new Promise<string>((_resolve, reject) => signal.addEventListener("abort", () => { ports.detach("memory");reject(Error("cancelled")); }, { once: true })), active.signal);
+    await Promise.resolve();active.abort();await expect(overlapping).resolves.toMatchObject({ reason: "cancelled" });
+  });
+  it("refuses counter exhaustion from a trusted restored baseline without mutating state", () => {
+    const target = { embodimentId: "form", contextId: "context" }, other = { embodimentId: "form", contextId: "other" };
+    const options = { actorId: "actor", worldId: "world", rulesVersion: "v1", continuityRef: "ref", authority: { providerId: "provider", kind: "player" as const, epoch: 2 }, embodiments: [{ id: "form", kind: "physical" as const }], contexts: ["context", "other"], bindings: [target, other], initialFocus: target, queueLimit: 2 };
+    const restored = { revision: Number.MAX_SAFE_INTEGER, focusEpoch: 2, focus: target, seenCommandIds: [], pending: [] };
+    const actor = createActorFoundation(options, restored), before = actor.snapshot();
+    expect(actor.submit({ type: "actorCommand", version: "1.0.0", commandId: "overflow", actorId: "actor", providerId: "provider", authorityEpoch: 2, focusEpoch: 2, ...target, kind: "direct-action", intent: "walk" })).toEqual({ status: "sequence-exhausted" });
+    expect(actor.moveFocus(2, other)).toEqual({ status: "sequence-exhausted" });expect(actor.snapshot()).toEqual(before);
+    const focused = createActorFoundation(options, { ...restored, revision: 0, focusEpoch: Number.MAX_SAFE_INTEGER });expect(focused.moveFocus(Number.MAX_SAFE_INTEGER, other)).toEqual({ status: "sequence-exhausted" });
+    expect(actor.settle(1, Number.MAX_SAFE_INTEGER, "cancelled")).toEqual({ status: "empty" });expect(actor.settle(0, 0, "committed")).toEqual({ status: "invalid-settlement" });
+    const queued = createActorFoundation(options, { ...restored, seenCommandIds: ["pending"], pending: [{ sequence: 1, command: { type: "actorCommand", version: "1.0.0", commandId: "pending", actorId: "actor", providerId: "provider", authorityEpoch: 2, focusEpoch: 2, ...target, kind: "direct-action", intent: "walk" } }] });
+    expect(queued.settle(1, Number.MAX_SAFE_INTEGER, "cancelled")).toEqual({ status: "sequence-exhausted" });
+    const retained = createActorFoundation(options, { ...restored, revision: 20, seenCommandIds: ["pending", ...Array.from({ length: 15 }, (_, n) => "old-" + n)], pending: [{ sequence: 1, command: { type: "actorCommand", version: "1.0.0", commandId: "pending", actorId: "actor", providerId: "provider", authorityEpoch: 2, focusEpoch: 2, ...target, kind: "direct-action", intent: "walk" } }] });
+    expect(retained.submit({ type: "actorCommand", version: "1.0.0", commandId: "fresh", actorId: "actor", providerId: "provider", authorityEpoch: 2, focusEpoch: 2, ...target, kind: "direct-action", intent: "walk" }).status).toBe("accepted");
+    expect(retained.snapshot().seenCommandIds).toContain("pending");expect(retained.snapshot().seenCommandIds).toHaveLength(16);
+
+  });
   it("validates finite host budgets and handles missing ports without invoking anything", async () => {
     for (const policy of [{ timeoutMs: 0 }, { timeoutMs: Infinity }, { timeoutMs: 300001 }, { maxActive: 0 }, { maxActive: 257 }, { maxActive: 1.5 }]) expect(() => createActorPorts(policy)).toThrow("invalid-actor-port-policy");
     const ports = createActorPorts();const invoke = vi.fn();await expect(ports.call("learning", invoke)).resolves.toMatchObject({ reason: "missing" });expect(invoke).not.toHaveBeenCalled();
