@@ -80,7 +80,7 @@ describe.each(["island", "orbital-station"])("actor/world transaction fixture in
     }
     const operationId = Object.keys(control.snapshot().operations)[0]!;
     const owner = JSON.stringify(actorResourceOwner(worldId, "mage", body, { id: "mana", owner: "actor" }));
-    const outcome = input(control, "world-outcome", { kind: "receipt", operationId, phase: "completed", worldRevision: 1, occurredAt: 0, outcomeRef: "world-cast-receipt" });
+    const outcome = input(control, "world-outcome", { kind: "receipt", operationId, phase: "completed", worldRevision: 1, occurredAt: control.snapshot().operations[operationId]!.issuedAt, outcomeRef: "world-cast-receipt" });
     const result = accepted(control, outcome);
     expect(db.commit(result.record.beforeRevision, control.snapshot(), result.record, { operationId, owner }, fault)).toBe(fault === "before-write" ? "unavailable" : "uncertain");
     // Discard speculative local state. Only acknowledged or subsequently read durable state is authoritative.
@@ -109,7 +109,7 @@ describe.each(["island", "orbital-station"])("actor/world transaction fixture in
       expect(db.commit(reservation.record.beforeRevision, control.snapshot(), reservation.record)).toBe("committed");
       const operationId = reservation.output!.operationId!;
       const owner = JSON.stringify(actorResourceOwner(worldId, "mage", target, { id: "mana", owner: "actor" }));
-      const packet = input(control, prefix + "-receipt", { kind: "receipt", operationId, phase: "completed", worldRevision: 1, occurredAt: 0, outcomeRef: prefix + "-award" });
+      const packet = input(control, prefix + "-receipt", { kind: "receipt", operationId, phase: "completed", worldRevision: 1, occurredAt: control.snapshot().operations[operationId]!.issuedAt, outcomeRef: prefix + "-award" });
       const outcome = accepted(control, packet);
       expect(db.commit(outcome.record.beforeRevision, control.snapshot(), outcome.record, { operationId, owner })).toBe("committed");
       expect(control.apply(packet).status).toBe("duplicate");

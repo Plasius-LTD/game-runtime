@@ -460,3 +460,12 @@ qualification, and Analyst confidence (90%), complete deadline (250ms) and
 accuracy gates are unchanged. Neutral world fixtures cover conflicting writers,
 failed writes, lost acknowledgements, shared resources and replay. They are not
 production storage, live model or gameplay load qualification.
+
+The source-only control snapshot/record draft is now `1.1.0`: each operation
+retains its original `issuedAt` on the accepted logical clock. Receipts must
+fall between original issue and accepted receipt time. Retries keep that first
+issue bound so genuine late outcomes remain reconcilable. Input and foundation
+formats remain unchanged. Unsupported draft1.0 data requires explicit trusted
+retained-history migration; never invent missing issue times. Migration preserves
+the foundation actor, accepted work, clock and control/consent generations.
+No supported actor entry or live checkpoint format has been released yet.
