@@ -141,3 +141,15 @@ bindings are checked on replay. Migration cannot change the foundation actor,
 accepted queue, logical clock, mode or consent/task generations. Missing history
 must not reset authority, drop work or manufacture consent. These source-only
 formats have not been published or adopted by the live host.
+
+## Retained history during cross-system migration
+
+Migration must preserve completed operation outcomes and their source/chooser
+provenance, closed goals, work, admission receipts and archive references, as well
+as foundation/control fields. A structurally valid new checkpoint is insufficient
+when retained history was silently removed or rewritten. Operation identities and
+all existing operation fields stay fixed; explicit schema migration may add the
+required issue-time metadata using retained accepted history. Reject malformed
+prior history and keep the source checkpoint untouched. Schema migration cannot
+invent an archive receipt or replace a world-authorised archive transition. This
+validation tightening changes no draft1.1 field or existing runtime export.
