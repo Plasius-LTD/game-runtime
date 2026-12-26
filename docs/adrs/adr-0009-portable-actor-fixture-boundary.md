@@ -45,3 +45,5 @@ capacity. These are service-call budgets, not the Analyst's complete 250 ms
 decision deadline. Hosts still validate current authority before world effects.
 
 This implements the first slice of the [approved site architecture](https://github.com/Plasius-LTD/plasius-ltd-site/pull/2601).
+
+The source-private checkpoint harness from Task40 is included for boundary qualification before any `actors` package export. `restorePersistentActor` validates untrusted complete snapshots; its low-level foundation seed is trusted internal state. Exercise exhausted revisions/focus, malformed snapshots, non-player restore, pending receipt retention and overlapping/pre-dispatch cancellation. Stable publication still waits for Task40 downstream qualification.
