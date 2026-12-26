@@ -30,6 +30,13 @@ without depending on MCC rules or the legacy input model.
 
 ## Consequences
 
+Private checkpoint validation compares canonical JSON definitions after the shared
+bounded, non-executing JSON guard. Canonical storage may reorder object keys
+without changing meaning; restore must accept that order while preserving declared
+array order, exact field sets and values. A storage integrity check is separate
+from actor ownership and lifecycle permission. Unsupported or altered topology
+still fails, and serialization hooks/accessors must never execute during restore.
+
 The source entry point is provisional. The stable npm surface, persistence
 format and application dependencies remain unchanged. Downstream hosts can
 qualify a pinned fixture revision before any supported export is added.
