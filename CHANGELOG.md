@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- Restore equivalent actor JSON after canonical storage reorders object keys;
+  preserve array order and strict declared topology, and reject active
+  serialization hooks before they execute at the checkpoint boundary (#35).
+
+- Add source-private bounded weighted memory pages, fallible evidence-linked
+  beliefs, explicit fractional decay, revision-guarded sourced compaction and
+  withdrawal/replay. Keep real origins outside cognitive views and publish
+  staged roots through the same actor revision under provisional control1.2;
+  no stable export or live service is enabled (#37).
+
 - Preserve retained operation outcomes, closed-goal provenance and archive
   references during provisional control schema migration (#36).
 

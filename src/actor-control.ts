@@ -1,8 +1,8 @@
 import { createActorFoundation } from "./actor-foundation.js";
 import type { ActorFoundationOptions, ActorTarget, ActorAuthority } from "./actor-foundation.js";
-import { serializeState } from "./contracts.js";
+import { isActorData as plainJson, copyActorData as copy, canonicalActorData as canonical } from "./actor-data.js";
 import { parseActorCheckpoint } from "./actor-checkpoint.js";
-const CONTROL_VERSION = "1.1.0" as const;
+const CONTROL_VERSION = "1.2.0" as const;
 type Foundation = ReturnType<typeof createActorFoundation>;
 type ActorSnapshot = ReturnType<Foundation["snapshot"]>;
 type ProviderKind = ActorAuthority["kind"];
@@ -27,6 +27,15 @@ export interface ActorControlLease {
   consentEpoch: number;
   expiresAt: number;
 }
+/** Private immutable outcome reference. Content and publication receipts are independently verified by the host. */
+export interface ActorContinuityReference {
+  reference: string;
+  revision: number;
+  schemaVersion: string;
+  policyVersion: string;
+  sourceGeneration: number;
+  sourceCursor: number;
+}
 /** Logical instructions and independently authorised outcomes; contains no world callbacks. */
 export type ActorControlOperation = ({
   kind: "command";
@@ -37,6 +46,11 @@ export type ActorControlOperation = ({
   kind: "cancel";
   sequences: number[];
   reasonRef: string;
+} | {
+  kind: "continuity";
+  slot: string;
+  expected: ActorContinuityReference | null;
+  next: ActorContinuityReference;
 } | {
   kind: "archive";
   operationIds: string[];
@@ -119,7 +133,7 @@ export interface ActorControlDecision {
 /** Retain this accepted input/decision in the authenticated host journal for replay. */
 export interface ActorControlRecord {
   type: "actorControlRecord";
-  version: "1.1.0";
+  version: "1.2.0";
   policyVersion: string;
   policyBinding: string;
   continuityRef: string;
@@ -197,7 +211,7 @@ interface AdmissionReceipt {
 /** Private versioned state; cognitive projections must not receive this checkpoint. */
 export interface ActorControlSnapshot {
   type: "actorControlSnapshot";
-  version: "1.1.0";
+  version: "1.2.0";
   policyVersion: string;
   policyBinding: string;
   actor: ActorSnapshot;
@@ -227,6 +241,7 @@ export interface ActorControlSnapshot {
   } | null;
   receipts: AdmissionReceipt[];
   archiveRef: string | null;
+  continuity: Record<string, ActorContinuityReference>;
 }
 /** Trusted world policy and bounded retention; no game-specific balancing rules. */
 export interface ActorControlOptions {
@@ -237,6 +252,7 @@ export interface ActorControlOptions {
   maxOperations?: number;
   maxGoals?: number;
   replayPageSize?: number;
+  maxContinuityRefs?: number;
 }
 /** Minimal detached routing state without private continuity, evidence or action history. */
 export interface ActorControlView {
@@ -278,37 +294,10 @@ function fail(reason: Failure): never { throw new ControlFailure(reason); }
 class ControlFailure extends Error {
   constructor(readonly reason: Failure) { super("Actor control transition rejected."); }
 }
-function plainJson(value: unknown, seen = new Set<object>(), depth = 0): boolean {
-  if (depth > 16)
-    return false;
-  if (value === null || typeof value === "string" || typeof value === "boolean")
-    return true;
-  if (typeof value === "number")
-    return Number.isFinite(value);
-  if (typeof value !== "object" || seen.has(value))
-    return false;
-  const prototype = Object.getPrototypeOf(value);
-  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null)
-    return false;
-  const keys = Object.keys(value), descriptors = Object.getOwnPropertyDescriptors(value);
-  if (keys.length > 20000 || Object.getOwnPropertySymbols(value).length || Array.isArray(value) && (keys.length !== value.length || keys.some((k, i) => k !== String(i))))
-    return false;
-  seen.add(value);
-  const valid = keys.every(k => Object.hasOwn(descriptors[k]!, "value") && plainJson(descriptors[k]!.value, seen, depth + 1));
-  seen.delete(value);
-  return valid;
-}
-function copy<T>(value: T): T {
-  if (!plainJson(value))
-    throw new TypeError("invalid-actor-control-json");
-  return JSON.parse(serializeState(value)) as T;
-}
-function canonical(value: unknown): string {
-  if (Array.isArray(value))
-    return "[" + value.map(canonical).join(",") + "]";
-  if (own(value))
-    return "{" + Object.keys(value).sort().map(k => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}";
-  return JSON.stringify(value);
+function validContinuityReference(v: unknown): v is ActorContinuityReference {
+  return own(v) && exact(v, ["reference", "revision", "schemaVersion", "policyVersion", "sourceGeneration", "sourceCursor"])
+    && id(v.reference) && id(v.schemaVersion) && id(v.policyVersion) && count(v.revision)
+    && count(v.sourceGeneration) && v.sourceGeneration > 0 && count(v.sourceCursor);
 }
 function action(v: unknown, named = false): v is NamedAction {
   return own(v) && exact(v, ["intent", "target", "phases", "targetRef", ...(named ? ["id"] : [])]) && (!named || id(v.id)) && typeof v.intent === "string" && v.intent.length > 0 && v.intent.length <= 128 && v.intent.trim() === v.intent
@@ -324,6 +313,7 @@ function operation(v: unknown): v is ActorControlOperation {
     case "resume":
     case "reserve": return exact(v, ["kind"]);
     case "cancel": return exact(v, ["kind", "sequences", "reasonRef"]) && Array.isArray(v.sequences) && v.sequences.length > 0 && v.sequences.length <= 64 && v.sequences.every(n => count(n) && n > 0) && new Set(v.sequences).size === v.sequences.length && id(v.reasonRef);
+    case "continuity": return exact(v, ["kind", "slot", "expected", "next"]) && id(v.slot) && (v.expected === null || validContinuityReference(v.expected)) && validContinuityReference(v.next);
     case "archive": return exact(v, ["kind", "operationIds", "goalSequences", "archiveRef"]) && id(v.archiveRef) && Array.isArray(v.operationIds) && Array.isArray(v.goalSequences) && v.operationIds.length + v.goalSequences.length > 0 && v.operationIds.length <= 64 && v.goalSequences.length <= 64 && v.operationIds.every(n => typeof n === "string" && /^[a-zA-Z0-9:._-]{1,192}$/.test(n)) && v.goalSequences.every(n => count(n) && n > 0) && new Set(v.operationIds).size === v.operationIds.length && new Set(v.goalSequences).size === v.goalSequences.length;
     case "plan": return exact(v, ["kind", "goalSequence", "actions"]) && count(v.goalSequence) && v.goalSequence > 0 && Array.isArray(v.actions) && v.actions.length > 0 && v.actions.length <= 64 && v.actions.every(a => action(a, true) && a.phases.length > 0);
     case "reassess-goal": return exact(v, ["kind", "goalSequence"]) && count(v.goalSequence) && v.goalSequence > 0;
@@ -357,10 +347,10 @@ function hydrate(options: ActorControlOptions, s: ActorControlSnapshot): Foundat
   return createActorFoundation({ ...options.actor, authority: s.actor.authority, initialFocus: s.actor.focus, revisionRequired: true }, { revision: s.actor.revision, focusEpoch: s.actor.focusEpoch, focus: s.actor.focus, seenCommandIds: s.actor.seenCommandIds, pending: s.actor.pending });
 }
 function initial(options: ActorControlOptions): ActorControlSnapshot {
-  if (!id(options.policyVersion) || !id(options.completionProviderId) || [options.maxReceipts ?? 64, options.maxOperations ?? 128, options.maxGoals ?? 128, options.replayPageSize ?? 256].some(n => !Number.isSafeInteger(n) || n < 1 || n > 4096))
+  if (!id(options.policyVersion) || !id(options.completionProviderId) || [options.maxReceipts ?? 64, options.maxOperations ?? 128, options.maxGoals ?? 128, options.replayPageSize ?? 256, options.maxContinuityRefs ?? 16].some(n => !Number.isSafeInteger(n) || n < 1 || n > 4096))
     throw new TypeError("invalid-actor-control-options");
   const actor = createActorFoundation({ ...options.actor, revisionRequired: true }).snapshot();
-  return { type: "actorControlSnapshot", version: CONTROL_VERSION, policyVersion: options.policyVersion, policyBinding: policyBinding(options), actor, at: 0, mode: actor.authority.kind === "player" ? "player" : "autonomous", playerAssociated: actor.authority.kind === "player", consentEpoch: 0, taskGeneration: 0, consent: null, activeGoal: null, goals: {}, work: {}, operations: {}, disconnect: null, receipts: [], archiveRef: null };
+  return { type: "actorControlSnapshot", version: CONTROL_VERSION, policyVersion: options.policyVersion, policyBinding: policyBinding(options), actor, at: 0, mode: actor.authority.kind === "player" ? "player" : "autonomous", playerAssociated: actor.authority.kind === "player", consentEpoch: 0, taskGeneration: 0, consent: null, activeGoal: null, goals: {}, work: {}, operations: {}, disconnect: null, receipts: [], archiveRef: null, continuity: {} };
 }
 const live = (s: ActorControlSnapshot) => s.mode === "player" || s.mode === "autonomous" || (s.mode === "temporary-npc" || s.mode === "full-npc") && !!s.consent?.active;
 function advance(value: number) {
@@ -461,6 +451,17 @@ function transition(options: ActorControlOptions, s: ActorControlSnapshot, input
       reassess(s);
       touch(actor);
       break;
+    }
+    case "continuity": {
+      requireSource("world");
+      const current = Object.hasOwn(s.continuity, op.slot) ? s.continuity[op.slot]! : null;
+      if (canonical(current) !== canonical(op.expected)) fail("revision-conflict");
+      if (current) {
+        if (op.next.sourceGeneration < current.sourceGeneration || op.next.sourceGeneration === current.sourceGeneration
+          && (op.next.revision <= current.revision || op.next.sourceCursor < current.sourceCursor)) fail("stale-lease");
+        if (op.next.reference === current.reference) fail("invalid-input");
+      } else if (Object.keys(s.continuity).length >= (options.maxContinuityRefs ?? 16)) fail("capacity");
+      s.continuity[op.slot] = copy(op.next);touch(actor);break;
     }
     case "archive": {
       requireSource("world");
@@ -812,7 +813,7 @@ function policyBinding(options: ActorControlOptions): string {
   // An exact non-secret descriptor, not a security token or a custom hash.
   return canonical({ controlVersion: CONTROL_VERSION, policyVersion: options.policyVersion, completionProviderId: options.completionProviderId,
     maxReceipts: options.maxReceipts ?? 64, maxOperations: options.maxOperations ?? 128,
-    maxGoals: options.maxGoals ?? 128, replayPageSize: options.replayPageSize ?? 256 });
+    maxGoals: options.maxGoals ?? 128, replayPageSize: options.replayPageSize ?? 256, maxContinuityRefs: options.maxContinuityRefs ?? 16 });
 }
 function validProvenance(value: {
   source: Source;
@@ -838,6 +839,7 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
       invalidSnapshot();
     const s = value as unknown as ActorControlSnapshot;
     s.actor = parseActorCheckpoint({ ...options.actor, revisionRequired: true }, s.actor);
+    if (!own(s.continuity) || Object.keys(s.continuity).length > (options.maxContinuityRefs ?? 16) || !Object.entries(s.continuity).every(([key, value]) => id(key) && validContinuityReference(value))) invalidSnapshot();
     if (s.archiveRef !== null && !id(s.archiveRef))
       invalidSnapshot();
     if (!count(s.at) || !count(s.consentEpoch) || !count(s.taskGeneration) || typeof s.playerAssociated !== "boolean"
@@ -1018,7 +1020,8 @@ export function restoreActorControl(options: ActorControlOptions, snapshot: unkn
       const migrated = candidate;
       if (canonical(previous.actor) !== canonical(migrated.actor)
         || ["at", "mode", "playerAssociated", "consentEpoch", "taskGeneration", "activeGoal", "consent", "goals", "work", "receipts", "archiveRef"].some(key => canonical(previous[key]) !== canonical(migrated[key]))
-        || !preservesOperationHistory(previous.operations, migrated.operations)) invalidSnapshot();
+        || !preservesOperationHistory(previous.operations, migrated.operations)
+        || canonical(Object.hasOwn(previous, "continuity") ? previous.continuity : {}) !== canonical(migrated.continuity)) invalidSnapshot();
     }
     controller.load(candidate);
     return controller;
