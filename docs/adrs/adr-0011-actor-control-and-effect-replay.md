@@ -124,3 +124,20 @@ lost-acknowledgement reconciliation and one resource/progression result per
 operation identity. These are host-contract fixtures, not a replacement database
 or a production ACID claim. Real Hearthward storage, protected experience entry,
 knowledge, scheduling and model qualification remain their owning tracked gates.
+
+## Temporal proof qualification before stabilisation
+
+The unreleased control snapshot/record draft advances to1.1.0. Each operation
+retains the accepted logical time of its first reservation. A receipt's actual
+event time cannot precede that issue or exceed the accepted receipt time. A
+retry retains the original bound, since valid delayed outcomes may predate the
+latest retry. A reservation alone still proves no execution. Input DTO and
+foundation actor formats are unchanged.
+
+Draft1.0 history is not silently repaired. A host may provide an explicit pure
+migration using retained accepted reservation events; without them keep the
+original snapshot and report incompatibility. Record versions and exact policy
+bindings are checked on replay. Migration cannot change the foundation actor,
+accepted queue, logical clock, mode or consent/task generations. Missing history
+must not reset authority, drop work or manufacture consent. These source-only
+formats have not been published or adopted by the live host.

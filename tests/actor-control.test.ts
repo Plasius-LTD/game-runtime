@@ -43,7 +43,7 @@ function operationId(result: ReturnType<Control["apply"]>) {
     throw Error("missing operation");
   return result.output.operationId;
 }
-const receipt = (id: string, phase: "started" | "completed" | "failed" | "not-started" | "uncertain", worldRevision: number, occurredAt = 0) => ({ kind: "receipt" as const, operationId: id, phase, worldRevision, occurredAt, outcomeRef: "world-" + worldRevision });
+const receipt = (control: Control, id: string, phase: "started" | "completed" | "failed" | "not-started" | "uncertain", worldRevision: number, occurredAt = control.snapshot().operations[id]?.issuedAt ?? control.snapshot().at) => ({ kind: "receipt" as const, operationId: id, phase, worldRevision, occurredAt, outcomeRef: "world-" + worldRevision });
 describe("actor control and accepted outcome replay", () => {
   it.each(["island", "station"])("preserves FIFO repetitions and distinguishes replay from a changed request in %s", world => {
     const f = fixture(world), input = f.packet(action("inspect"));
@@ -130,7 +130,7 @@ describe("actor control and accepted outcome replay", () => {
     f.accept(action("B"));
     f.accept(action("C"));
     const a = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(a, "started", 1));
+    f.accept(receipt(f.control, a, "started", 1));
     const disconnect = f.packet({ kind: "disconnect" });
     expect(f.control.apply(disconnect).status).toBe("accepted");
     const epoch = f.control.view().authorityEpoch;
@@ -139,11 +139,11 @@ describe("actor control and accepted outcome replay", () => {
     expect(f.control.view().mode).toBe("completion-only");
     expect(f.control.snapshot().consent).toBeNull();
     expect(f.apply(action("new-work")).status).not.toBe("accepted");
-    f.accept(receipt(a, "completed", 2));
+    f.accept(receipt(f.control, a, "completed", 2));
     const second = operationId(f.accept({ kind: "reserve" }));
     expect(second).not.toBe(a);
-    f.accept(receipt(second, "started", 1));
-    const complete = f.packet(receipt(second, "completed", 2));
+    f.accept(receipt(f.control, second, "started", 1));
+    const complete = f.packet(receipt(f.control, second, "completed", 2));
     expect(f.control.apply(complete).status).toBe("accepted");
     const before = f.control.snapshot();
     expect(f.control.apply(complete).status).toBe("duplicate");
@@ -157,23 +157,19 @@ describe("actor control and accepted outcome replay", () => {
     f.accept(action("A"));
     f.accept(action("B"));
     const a = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(a, "uncertain", 1));
+    f.accept(receipt(f.control, a, "uncertain", 1));
     f.accept({ kind: "disconnect" });
     expect(f.control.view().mode).toBe("disconnected");
     expect(f.apply({ kind: "reserve" }).status).not.toBe("accepted");
     expect(f.control.snapshot().actor.pending).toHaveLength(2);
-    f.accept(receipt(a, "completed", 2));
+    f.accept(receipt(f.control, a, "completed", 2));
     expect(f.control.snapshot().actor.pending[0]!.command.intent).toBe("B");
     expect(f.apply({ kind: "reserve" }).status).not.toBe("accepted");
   });
   it("accepts late proof of prior start but does not grant completion from a post-disconnect start", () => {
-    for (const occurredAt of [0, 100]) {
-      const f = fixture();
-      f.accept(action("A", ["one", "two"]));
-      const a = operationId(f.accept({ kind: "reserve" }));
-      f.accept({ kind: "disconnect" });
-      f.accept(receipt(a, "started", 1, occurredAt), { at: 101 });
-      expect(f.control.view().mode).toBe(occurredAt === 0 ? "completion-only" : "disconnected");
+    for (const afterDisconnect of [false, true]) {
+      const f = fixture();f.accept(action("A", ["one", "two"]));const a = operationId(f.accept({ kind: "reserve" }));const issuedAt = f.control.snapshot().operations[a]!.issuedAt;f.accept({ kind: "disconnect" });
+      f.accept(receipt(f.control, a, "started", 1, afterDisconnect ? 100 : issuedAt), { at: 101 });expect(f.control.view().mode).toBe(afterDisconnect ? "disconnected" : "completion-only");
     }
   });
   it("fences the completion owner on reconnect while reconciling the old operation once", () => {
@@ -181,12 +177,12 @@ describe("actor control and accepted outcome replay", () => {
     f.accept(action("A"));
     f.accept(action("B"));
     const a = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(a, "started", 1));
+    f.accept(receipt(f.control, a, "started", 1));
     f.accept({ kind: "disconnect" });
     const oldLease = f.packet(action()).lease;
     f.accept({ kind: "return-player", providerId: "player", target: body });
     expect(f.apply({ kind: "reserve" }, { lease: oldLease }).status).not.toBe("accepted");
-    f.accept(receipt(a, "completed", 2));
+    f.accept(receipt(f.control, a, "completed", 2));
     expect(f.control.snapshot().actor.pending.map(e => e.command.intent)).toEqual(["B"]);
     expect(f.control.view().providerId).toBe("player");
   });
@@ -202,8 +198,8 @@ describe("actor control and accepted outcome replay", () => {
     const f = fixture();
     f.accept(action());
     const a = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(a, "started", 1));
-    f.accept(receipt(a, "completed", 2));
+    f.accept(receipt(f.control, a, "started", 1));
+    f.accept(receipt(f.control, a, "completed", 2));
     const expected = f.control.snapshot(), calls = f.authorize.mock.calls.length;
     expect(replayActorControl(settings(), f.records)).toEqual(expected);
     expect(f.authorize).toHaveBeenCalledTimes(calls);
@@ -261,21 +257,21 @@ describe("actor control and accepted outcome replay", () => {
     const saved = structuredClone(source);
     expect(() => restoreActorControl(settings(), source)).toThrow();
     expect(() => restoreActorControl(settings(), source, {}, { legacy: () => { throw Error("private migration detail"); } })).toThrow("invalid-actor-control-snapshot");
-    const restored = restoreActorControl(settings(), source, {}, { legacy: old => ({ ...(old as typeof source), version: "1.0.0" }) });
-    expect(restored.snapshot().version).toBe("1.0.0");
+    const restored = restoreActorControl(settings(), source, {}, { legacy: old => ({ ...(old as typeof source), version: "1.1.0" }) });
+    expect(restored.snapshot().version).toBe("1.1.0");
     expect(source).toEqual(saved);
   });
   it("retries a proven-not-started operation under the same identity and ignores its old acknowledgement", () => {
     const f = fixture();
     f.accept(action());
     const id = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(id, "not-started", 1));
+    f.accept(receipt(f.control, id, "not-started", 1));
     expect(operationId(f.accept({ kind: "reserve" }))).toBe(id);
     const before = f.control.snapshot();
-    expect(f.apply(receipt(id, "not-started", 1)).status).toBe("duplicate");
+    expect(f.apply(receipt(f.control, id, "not-started", 1)).status).toBe("duplicate");
     expect(f.control.snapshot()).toEqual(before);
-    f.accept(receipt(id, "started", 2));
-    f.accept(receipt(id, "completed", 3));
+    f.accept(receipt(f.control, id, "started", 2));
+    f.accept(receipt(f.control, id, "completed", 3));
     expect(f.control.snapshot().actor.pending).toEqual([]);
   });
   it("does not label a world-created command as a direct player choice", () => {
@@ -290,11 +286,11 @@ describe("actor control and accepted outcome replay", () => {
     f.accept(action("B"));
     f.accept(action("A"));
     const issued = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(issued, "started", 1));
+    f.accept(receipt(f.control, issued, "started", 1));
     const [a, b] = f.control.snapshot().actor.pending.map(e => e.sequence);
     f.accept({ kind: "cancel", sequences: [a!, b!], reasonRef: "player-stop" });
     expect(f.apply({ kind: "reserve" }).status).toBe("reconcile-required");
-    f.accept(receipt(issued, "completed", 2));
+    f.accept(receipt(f.control, issued, "completed", 2));
     f.accept({ kind: "reserve" });
     expect(f.control.snapshot().actor.pending.map(e => e.command.intent)).toEqual(["A"]);
     expect(operationId(f.accept({ kind: "reserve" }))).not.toBe(issued);
@@ -316,14 +312,14 @@ describe("actor control and accepted outcome replay", () => {
     expect(apply(action()).status).toBe("accepted");
     const first = operationId(apply({ kind: "reserve" }));
     expect(apply({ kind: "archive", operationIds: [first], goalSequences: [], archiveRef: "journal-page-1" }).status).toBe("blocked");
-    expect(apply(receipt(first, "completed", 1)).status).toBe("accepted");
+    expect(apply(receipt(control, first, "completed", 1)).status).toBe("accepted");
     expect(apply(action()).status).toBe("accepted");
     expect(apply({ kind: "reserve" }).status).toBe("capacity");
     expect(apply({ kind: "archive", operationIds: [first], goalSequences: [], archiveRef: "journal-page-1" }).status).toBe("accepted");
     expect(control.snapshot().archiveRef).toBe("journal-page-1");
     const next = operationId(apply({ kind: "reserve" }));
     expect(next).not.toBe(first);
-    expect(apply(receipt(first, "completed", 1)).status).toBe("reconcile-required");
+    expect(apply(receipt(control, first, "completed", 1)).status).toBe("reconcile-required");
     expect(restoreActorControl(options, control.snapshot()).snapshot()).toEqual(control.snapshot());
   });
   it("bounds replay pages, requires the matching baseline and rejects changed policies or lineage", () => {
@@ -331,7 +327,7 @@ describe("actor control and accepted outcome replay", () => {
     for (let n = 0; n < 8; n++) {
       f.accept(action("A"));
       const id = operationId(f.accept({ kind: "reserve" }));
-      f.accept(receipt(id, "completed", 1));
+      f.accept(receipt(f.control, id, "completed", 1));
     }
     const baseline = replayActorControl(settings(), f.records.slice(0, 12));
     expect(replayActorControl(settings(), f.records.slice(12), baseline)).toEqual(f.control.snapshot());
@@ -346,16 +342,16 @@ describe("actor control and accepted outcome replay", () => {
     f.accept(action("A"));
     f.accept(action("B"));
     const id = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(id, "started", 1));
-    f.accept(receipt(id, "uncertain", 2));
+    f.accept(receipt(f.control, id, "started", 1));
+    f.accept(receipt(f.control, id, "uncertain", 2));
     const saved = f.control.snapshot();
     expect(f.apply({ kind: "reserve" }).status).toBe("reconcile-required");
-    expect(f.apply(receipt(id, "not-started", 3)).status).toBe("conflict");
+    expect(f.apply(receipt(f.control, id, "not-started", 3)).status).toBe("conflict");
     expect(f.control.snapshot()).toEqual(saved);
-    f.accept(receipt(id, "completed", 3));
+    f.accept(receipt(f.control, id, "completed", 3));
     expect(f.control.snapshot().actor.pending[0]!.command.intent).toBe("B");
-    expect(f.apply(receipt(id, "failed", 4)).status).toBe("conflict");
-    expect(f.apply(receipt(id, "started", 1)).status).toBe("conflict");
+    expect(f.apply(receipt(f.control, id, "failed", 4)).status).toBe("conflict");
+    expect(f.apply(receipt(f.control, id, "started", 1)).status).toBe("conflict");
   });
   it("binds operation identity to the world and keeps the accepted chooser through completion AI", () => {
     const left = fixture("island"), right = fixture("station");
@@ -363,9 +359,9 @@ describe("actor control and accepted outcome replay", () => {
     right.accept(action());
     const id = operationId(left.accept({ kind: "reserve" }));
     expect(id).not.toBe(operationId(right.accept({ kind: "reserve" })));
-    left.accept(receipt(id, "started", 1));
+    left.accept(receipt(left.control, id, "started", 1));
     left.accept({ kind: "disconnect" });
-    const result = left.accept(receipt(id, "completed", 2));
+    const result = left.accept(receipt(left.control, id, "completed", 2));
     expect(result.output).toMatchObject({ source: "player", origin: "direct-player", decisionProviderId: "player", originProviderId: "player" });
   });
   it("rejects malformed and oversized requests without invoking authority or changing state", () => {
@@ -396,7 +392,7 @@ describe("actor control and accepted outcome replay", () => {
     expect(f.control.snapshot()).toEqual(before);
     f.accept(action("unavailable-action"));
     const id = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(id, "failed", 1));
+    f.accept(receipt(f.control, id, "failed", 1));
     expect(f.control.snapshot().goals[String(goal)]!.status).toBe("cancelled");
     expect(f.control.snapshot().actor.pending).toEqual([]);
   });
@@ -407,7 +403,7 @@ describe("actor control and accepted outcome replay", () => {
     const goal = f.control.view().activeGoal!;
     f.accept({ kind: "plan", goalSequence: goal, actions: [{ id: "study-step", intent: "inspect", target: body, phases: ["perform"], targetRef: null }] });
     const id = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(id, "completed", 1));
+    f.accept(receipt(f.control, id, "completed", 1));
     f.accept({ kind: "goal-done", goalSequence: goal, outcomeRef: "understood" });
     expect(f.apply({ kind: "archive", operationIds: [], goalSequences: [goal], archiveRef: "history" }).status).toBe("blocked");
     f.accept({ kind: "archive", operationIds: [id], goalSequences: [goal], archiveRef: "history" });
@@ -444,7 +440,7 @@ describe("actor control and accepted outcome replay", () => {
     expect(f.control.apply(old).status).toBe("accepted");
     for (let n = 0; n < 20; n++) {
       const id = operationId(f.accept({ kind: "reserve" }));
-      f.accept(receipt(id, "completed", 1));
+      f.accept(receipt(f.control, id, "completed", 1));
       f.accept(action());
     }
     expect(f.control.snapshot().receipts.some(r => r.id === old.id)).toBe(false);
@@ -497,8 +493,8 @@ describe("actor control and accepted outcome replay", () => {
     }
     f.accept(action());
     const id = operationId(f.accept({ kind: "reserve" }));
-    expect(f.apply(receipt(id, "completed", 1, 999)).status).toBe("invalid-input");
-    expect(f.apply(receipt("unknown", "completed", 1)).status).toBe("reconcile-required");
+    expect(f.apply(receipt(f.control, id, "completed", 1, 999)).status).toBe("invalid-input");
+    expect(f.apply(receipt(f.control, "unknown", "completed", 1)).status).toBe("reconcile-required");
   });
   it("validates all private checkpoint metadata before accepting a replacement", () => {
     const f = fixture();
@@ -527,18 +523,18 @@ describe("actor control and accepted outcome replay", () => {
     reject(s => { s.operations[operation]!.lease.taskGeneration = s.taskGeneration + 1; });
     reject(s => { s.operations[operation]!.worldRevision = 0; });
     reject(s => { s.operations[operation]!.state = "completed"; });
-    reject(s => { s.operations[operation]!.receiptPhase = "started"; s.operations[operation]!.state = "started"; s.operations[operation]!.occurredAt = 0; s.operations[operation]!.worldRevision = 0; s.operations[operation]!.outcomeRef = "start"; s.work[work]!.operationId = null; });
+    reject(s => { s.operations[operation]!.receiptPhase = "started"; s.operations[operation]!.state = "started"; s.operations[operation]!.occurredAt = s.operations[operation]!.issuedAt; s.operations[operation]!.worldRevision = 0; s.operations[operation]!.outcomeRef = "start"; s.work[work]!.operationId = null; });
     reject(s => { s.receipts.push(s.receipts[0]!); });
     reject(s => { s.receipts[0]!.output = { operationId: "bad" }; });
     reject(s => { s.receipts[0]!.output = { goalSequence: -1 }; });
     reject(s => { s.receipts[0]!.output = {}; });
     reject(s => { s.receipts[0]!.fingerprint = JSON.stringify({ ...f.packet(action()), id: s.receipts[0]!.id }); });
-    f.accept(receipt(operation, "started", 1));
+    f.accept(receipt(f.control, operation, "started", 1));
     const started = f.control.snapshot();
     const malformed = structuredClone(started);
     malformed.operations[operation]!.state = "reserved";
     expect(() => restoreActorControl(settings(), malformed)).toThrow();
-    f.accept(receipt(operation, "completed", 2));
+    f.accept(receipt(f.control, operation, "completed", 2));
     const stepped = f.control.snapshot();
     stepped.operations[operation]!.step = 1;
     expect(() => restoreActorControl(settings(), stepped)).toThrow();
@@ -552,13 +548,13 @@ describe("actor control and accepted outcome replay", () => {
     f.accept(action("A", ["one", "two"]));
     f.accept(action("B"));
     const first = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(first, "started", 1));
-    f.accept(receipt(first, "completed", 2));
+    f.accept(receipt(f.control, first, "started", 1));
+    f.accept(receipt(f.control, first, "completed", 2));
     f.accept({ kind: "disconnect" });
     const second = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(second, "not-started", 1));
+    f.accept(receipt(f.control, second, "not-started", 1));
     expect(operationId(f.accept({ kind: "reserve" }))).toBe(second);
-    f.accept(receipt(second, "completed", 2));
+    f.accept(receipt(f.control, second, "completed", 2));
     expect(f.control.view().mode).toBe("disconnected");
     expect(f.control.snapshot().actor.pending[0]!.command.intent).toBe("B");
   });
@@ -568,10 +564,10 @@ describe("actor control and accepted outcome replay", () => {
     f.accept(action("B"));
     const first = operationId(f.accept({ kind: "reserve" }));
     f.accept({ kind: "disconnect" });
-    f.accept(receipt(first, "completed", 1, 0));
+    f.accept(receipt(f.control, first, "completed", 1));
     expect(f.control.view().mode).toBe("completion-only");
     const second = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(second, "completed", 1));
+    f.accept(receipt(f.control, second, "completed", 1));
     expect(f.control.snapshot().actor.pending[0]!.command.intent).toBe("B");
     expect(replayActorControl(settings(), f.records)).toEqual(f.control.snapshot());
   });
@@ -591,10 +587,10 @@ describe("actor control and accepted outcome replay", () => {
     f.accept(action("A", ["one", "two"]));
     f.accept(action("B"));
     const first = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(first, "completed", 1));
+    f.accept(receipt(f.control, first, "completed", 1));
     f.accept({ kind: "disconnect" });
     const sequence = f.control.snapshot().actor.pending[0]!.sequence, second = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(second, "not-started", 1));
+    f.accept(receipt(f.control, second, "not-started", 1));
     f.authorize.mockImplementation((input, view) => ({ ...approval(input, view), source: "world", origin: "world", providerId: "world", decisionProviderId: "world" }));
     f.accept({ kind: "cancel", sequences: [sequence], reasonRef: "world-stop" });
     f.authorize.mockImplementation(approval);
@@ -616,7 +612,7 @@ describe("actor control and accepted outcome replay", () => {
         { kind: "grant", grantId: "grant-" + n, providerId: "npc", scopeRefs: ["all"], takeover: choose(2) === 0 }, { kind: "takeover", providerId: "npc" },
         { kind: "revoke", grantId: before.consent?.id ?? "none" }, { kind: "absence-upgrade", grantId: before.consent?.id ?? "none", ruleRef: "absence" },
         { kind: "return-player", providerId: "player", target: body }, { kind: "disconnect" }, { kind: "focus", target: choose(2) ? dream : body }, { kind: "resume" },
-        receipt(issued?.id ?? "unknown", (["started", "uncertain", "not-started", "completed", "failed"] as const)[choose(5)]!, (issued?.worldRevision ?? 0) + 1),
+        receipt(f.control, issued?.id ?? "unknown", (["started", "uncertain", "not-started", "completed", "failed"] as const)[choose(5)]!, (issued?.worldRevision ?? 0) + 1),
       ];
       const result = f.control.apply(f.packet(proposals[choose(proposals.length)]!));
       if (result.status !== "accepted") {
@@ -681,8 +677,8 @@ describe("actor control and accepted outcome replay", () => {
     const f = fixture();
     f.accept(action());
     const id = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(id, "not-started", 1));
-    expect(f.apply(receipt(id, "started", 2)).status).toBe("reconcile-required");
+    f.accept(receipt(f.control, id, "not-started", 1));
+    expect(f.apply(receipt(f.control, id, "started", 2)).status).toBe("reconcile-required");
   });
   it("bounds accumulated goals and serialized state without committing a partial transition", () => {
     const options = { ...settings(), maxGoals: 1 }, control = createActorControl(options, { authorize: approval });
@@ -721,7 +717,7 @@ describe("actor control and accepted outcome replay", () => {
     const f = fixture();
     f.accept(action());
     const id = operationId(f.accept({ kind: "reserve" }));
-    f.accept(receipt(id, "completed", 1));
+    f.accept(receipt(f.control, id, "completed", 1));
     f.accept(action("second"));
     const saved = f.control.snapshot();
     expect(() => restoreActorControl(settings(), { ...saved, receipts: [] })).toThrow();
@@ -760,13 +756,13 @@ describe("actor control and accepted outcome replay", () => {
     snapshot.actor.revision = Number.MAX_SAFE_INTEGER - 1;
     snapshot.receipts = [{ id: resume.id, fingerprint: canonicalJson(resume), beforeRevision: resume.expectedRevision, afterRevision: snapshot.actor.revision, output: null }];
     const controller = restoreActorControl(settings(), snapshot, { authorize: approval });
-    const outcome = { ...f.packet(receipt(id, "completed", 1)), expectedRevision: snapshot.actor.revision };
+    const outcome = { ...f.packet(receipt(f.control, id, "completed", 1)), expectedRevision: snapshot.actor.revision };
     expect(controller.apply(outcome).status).toBe("capacity");
     expect(controller.snapshot()).toEqual(snapshot);
   });
   it("rejects inconsistent execution proof and an altered empty baseline", () => {
     const f = fixture();const empty = f.control.snapshot();empty.at = 1;expect(() => restoreActorControl(settings(), empty)).toThrow();
-    f.accept(action());const id = operationId(f.accept({ kind: "reserve" }));f.accept(receipt(id, "started", 1));const source = f.control.snapshot(), sequence = String(source.actor.pending[0]!.sequence);
+    f.accept(action());const id = operationId(f.accept({ kind: "reserve" }));f.accept(receipt(f.control, id, "started", 1));const source = f.control.snapshot(), sequence = String(source.actor.pending[0]!.sequence);
     const missing = structuredClone(source);missing.work[sequence]!.begunAt = null;expect(() => restoreActorControl(settings(), missing)).toThrow();
     const terminal = structuredClone(source);terminal.operations[id]!.state = "completed";terminal.operations[id]!.receiptPhase = "completed";terminal.work[sequence]!.operationId = null;expect(() => restoreActorControl(settings(), terminal)).toThrow();
     expect(f.control.snapshot()).toEqual(source);
@@ -777,6 +773,41 @@ describe("actor control and accepted outcome replay", () => {
     for (let n = 0; n < 18; n++) f.accept({ kind: "focus", target: body });
     expect(f.control.snapshot().receipts.some(r => r.id === grant.record.input.id)).toBe(false);
     expect(f.control.snapshot().consent).toMatchObject({ sourceRef: grant.record.decision.reference, playerProviderId: "player", decisionProviderId: "player", origin: "direct-player", grantedAt: grant.record.input.at });
+  });
+
+  it("rejects execution evidence dated before the operation was issued", () => {
+    const f = fixture();f.accept(action("A", ["one", "two"]));f.accept(action("B"));const reservation = f.accept({ kind: "reserve" }), id = operationId(reservation);f.accept({ kind: "disconnect" });const before = f.control.snapshot();
+    expect(f.apply(receipt(f.control, id, "started", 1, reservation.record.input.at - 1)).status).toBe("invalid-input");expect(f.control.snapshot()).toEqual(before);
+    f.accept(receipt(f.control, id, "started", 1, reservation.record.input.at));expect(f.control.view().mode).toBe("completion-only");
+  });
+
+  it("keeps the original issue time through retry, restore and late outcome reconciliation", () => {
+    const f = fixture();f.accept(action());const reserved = f.accept({ kind: "reserve" }), id = operationId(reserved), issuedAt = reserved.record.input.at;
+    f.accept(receipt(f.control, id, "not-started", 1));f.accept({ kind: "focus", target: body });f.accept({ kind: "reserve" });expect(f.control.snapshot().operations[id]!.issuedAt).toBe(issuedAt);
+    f.accept(receipt(f.control, id, "started", 2, issuedAt + 1));f.accept(receipt(f.control, id, "completed", 3, issuedAt + 1));
+    expect(replayActorControl(settings(), f.records)).toEqual(f.control.snapshot());
+  });
+  it("rebuilds the draft1.0 issue metadata only through explicit retained-history migration", () => {
+    const f = fixture();f.accept(action());f.accept({ kind: "reserve" });const current = f.control.snapshot(), original = structuredClone(current);
+    const legacy = { ...structuredClone(current), version: "1.0.0", policyBinding: "draft-policy", operations: structuredClone(current.operations) as unknown as Record<string, Record<string, unknown>> };
+    for (const op of Object.values(legacy.operations)) delete op.issuedAt;
+    const records = f.records.map(record => ({ ...record, version: "1.0.0", policyBinding: "draft-policy" }));const calls = f.authorize.mock.calls.length;
+    expect(() => restoreActorControl(settings(), legacy)).toThrow();expect(() => replayActorControl(settings(), records as unknown as ActorControlRecord[])).toThrow();
+    const rebuild = () => replayActorControl(settings(), records.map(record => ({ ...record, version: "1.1.0" as const, policyBinding: current.policyBinding })));
+    const restored = restoreActorControl(settings(), legacy, {}, { "1.0.0": rebuild });expect(restored.snapshot()).toEqual(current);
+    expect(() => restoreActorControl(settings(), legacy, {}, { "1.0.0": () => replayActorControl(settings(), f.records.slice(0, 1)) })).toThrow("invalid-actor-control-snapshot");
+    expect(f.control.snapshot()).toEqual(original);expect(f.authorize).toHaveBeenCalledTimes(calls);
+  });
+  it("rejects missing, future or backdated operation issue/proof timestamps on restore", () => {
+    const f = fixture();f.accept(action());const id = operationId(f.accept({ kind: "reserve" }));f.accept(receipt(f.control, id, "started", 1));const source = f.control.snapshot();
+    for (const value of [-1, source.at + 1]) {const invalid = structuredClone(source);invalid.operations[id]!.issuedAt = value;expect(() => restoreActorControl(settings(), invalid)).toThrow();}
+    const invalid = structuredClone(source);invalid.operations[id]!.startedAt = invalid.operations[id]!.issuedAt - 1;expect(() => restoreActorControl(settings(), invalid)).toThrow();
+  });
+
+  it("cannot mint new control generations or consent during a schema migration", () => {
+    const f = fixture(), source = f.control.snapshot(), legacy = { ...source, version: "1.0.0" };
+    for (const patch of [{ consentEpoch: 1 }, { taskGeneration: 1 }, { mode: "full-npc" }, { at: 1 }]) expect(() => restoreActorControl(settings(), legacy, {}, { "1.0.0": () => ({ ...source, ...patch }) })).toThrow("invalid-actor-control-snapshot");
+    expect(f.control.snapshot()).toEqual(source);
   });
 
 });

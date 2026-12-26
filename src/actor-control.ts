@@ -2,6 +2,7 @@ import { createActorFoundation } from "./actor-foundation.js";
 import type { ActorFoundationOptions, ActorTarget, ActorAuthority } from "./actor-foundation.js";
 import { serializeState } from "./contracts.js";
 import { parseActorCheckpoint } from "./actor-checkpoint.js";
+const CONTROL_VERSION = "1.1.0" as const;
 type Foundation = ReturnType<typeof createActorFoundation>;
 type ActorSnapshot = ReturnType<Foundation["snapshot"]>;
 type ProviderKind = ActorAuthority["kind"];
@@ -118,7 +119,7 @@ export interface ActorControlDecision {
 /** Retain this accepted input/decision in the authenticated host journal for replay. */
 export interface ActorControlRecord {
   type: "actorControlRecord";
-  version: "1.0.0";
+  version: "1.1.0";
   policyVersion: string;
   policyBinding: string;
   continuityRef: string;
@@ -161,6 +162,7 @@ interface Operation {
   targetRef: string | null;
   lease: ActorControlLease;
   state: "reserved" | "started" | "uncertain" | "completed" | "failed" | "not-started";
+  issuedAt: number;
   startedAt: number | null;
   receiptPhase: "started" | "completed" | "failed" | "not-started" | "uncertain" | null;
   source: Source;
@@ -195,7 +197,7 @@ interface AdmissionReceipt {
 /** Private versioned state; cognitive projections must not receive this checkpoint. */
 export interface ActorControlSnapshot {
   type: "actorControlSnapshot";
-  version: "1.0.0";
+  version: "1.1.0";
   policyVersion: string;
   policyBinding: string;
   actor: ActorSnapshot;
@@ -358,7 +360,7 @@ function initial(options: ActorControlOptions): ActorControlSnapshot {
   if (!id(options.policyVersion) || !id(options.completionProviderId) || [options.maxReceipts ?? 64, options.maxOperations ?? 128, options.maxGoals ?? 128, options.replayPageSize ?? 256].some(n => !Number.isSafeInteger(n) || n < 1 || n > 4096))
     throw new TypeError("invalid-actor-control-options");
   const actor = createActorFoundation({ ...options.actor, revisionRequired: true }).snapshot();
-  return { type: "actorControlSnapshot", version: "1.0.0", policyVersion: options.policyVersion, policyBinding: policyBinding(options), actor, at: 0, mode: actor.authority.kind === "player" ? "player" : "autonomous", playerAssociated: actor.authority.kind === "player", consentEpoch: 0, taskGeneration: 0, consent: null, activeGoal: null, goals: {}, work: {}, operations: {}, disconnect: null, receipts: [], archiveRef: null };
+  return { type: "actorControlSnapshot", version: CONTROL_VERSION, policyVersion: options.policyVersion, policyBinding: policyBinding(options), actor, at: 0, mode: actor.authority.kind === "player" ? "player" : "autonomous", playerAssociated: actor.authority.kind === "player", consentEpoch: 0, taskGeneration: 0, consent: null, activeGoal: null, goals: {}, work: {}, operations: {}, disconnect: null, receipts: [], archiveRef: null };
 }
 const live = (s: ActorControlSnapshot) => s.mode === "player" || s.mode === "autonomous" || (s.mode === "temporary-npc" || s.mode === "full-npc") && !!s.consent?.active;
 function advance(value: number) {
@@ -658,7 +660,7 @@ function transition(options: ActorControlOptions, s: ActorControlSnapshot, input
         fail("reconcile-required");
       if (!existing && Object.keys(s.operations).length >= (options.maxOperations ?? 128))
         fail("capacity");
-      s.operations[operationId] = { id: operationId, commandSequence: head.sequence, step: w.step, phaseRef: w.phases[w.step]!, targetRef: w.targetRef, lease: { ...input.lease! }, state: "reserved", startedAt: existing?.startedAt ?? null, worldRevision: existing?.worldRevision ?? -1, occurredAt: existing?.occurredAt ?? null, outcomeRef: existing?.outcomeRef ?? null, receiptPhase: existing?.receiptPhase ?? null, source: w.source, origin: w.origin, decisionProviderId: w.decisionProviderId, sourceRef: w.sourceRef, originProviderId: w.originProviderId, goalSequence: w.goalSequence };
+      s.operations[operationId] = { id: operationId, commandSequence: head.sequence, step: w.step, phaseRef: w.phases[w.step]!, targetRef: w.targetRef, lease: { ...input.lease! }, state: "reserved", issuedAt: existing?.issuedAt ?? input.at, startedAt: existing?.startedAt ?? null, worldRevision: existing?.worldRevision ?? -1, occurredAt: existing?.occurredAt ?? null, outcomeRef: existing?.outcomeRef ?? null, receiptPhase: existing?.receiptPhase ?? null, source: w.source, origin: w.origin, decisionProviderId: w.decisionProviderId, sourceRef: w.sourceRef, originProviderId: w.originProviderId, goalSequence: w.goalSequence };
       w.operationId = operationId;
       touch(actor);
       output = { operationId, commandSequence: head.sequence, phaseRef: w.phases[w.step]!, targetRef: w.targetRef };
@@ -669,7 +671,7 @@ function transition(options: ActorControlOptions, s: ActorControlSnapshot, input
       const issued = Object.hasOwn(s.operations, op.operationId) ? s.operations[op.operationId] : undefined;
       if (!issued)
         fail("reconcile-required");
-      if (op.occurredAt > input.at)
+      if (op.occurredAt < issued.issuedAt || op.occurredAt > input.at)
         fail("invalid-input");
       if (op.worldRevision <= issued.worldRevision) {
         if (op.worldRevision === issued.worldRevision && op.phase === issued.receiptPhase && op.outcomeRef === issued.outcomeRef && op.occurredAt === issued.occurredAt) {
@@ -768,7 +770,7 @@ export function createActorControl(options: ActorControlOptions, ports: Ports = 
       const next = copy(state), result = transition(config, next, input, approved);
       if (result.duplicate)
         return { status: "duplicate", output: result.output };
-      const record: ActorControlRecord = { type: "actorControlRecord", version: "1.0.0", policyVersion: config.policyVersion, policyBinding: policyBinding(config), continuityRef: config.actor.continuityRef, beforeRevision: state.actor.revision, afterRevision: next.actor.revision, input, decision: copy(approved) };
+      const record: ActorControlRecord = { type: "actorControlRecord", version: CONTROL_VERSION, policyVersion: config.policyVersion, policyBinding: policyBinding(config), continuityRef: config.actor.continuityRef, beforeRevision: state.actor.revision, afterRevision: next.actor.revision, input, decision: copy(approved) };
       next.receipts.push({ id: input.id, fingerprint, beforeRevision: record.beforeRevision, afterRevision: record.afterRevision, output: result.output });
       while (next.receipts.length > (config.maxReceipts ?? 64))
         next.receipts.shift();
@@ -808,7 +810,7 @@ export function createActorControl(options: ActorControlOptions, ports: Ports = 
 function invalidSnapshot(): never { throw new TypeError("invalid-actor-control-snapshot"); }
 function policyBinding(options: ActorControlOptions): string {
   // An exact non-secret descriptor, not a security token or a custom hash.
-  return canonical({ policyVersion: options.policyVersion, completionProviderId: options.completionProviderId,
+  return canonical({ controlVersion: CONTROL_VERSION, policyVersion: options.policyVersion, completionProviderId: options.completionProviderId,
     maxReceipts: options.maxReceipts ?? 64, maxOperations: options.maxOperations ?? 128,
     maxGoals: options.maxGoals ?? 128, replayPageSize: options.replayPageSize ?? 256 });
 }
@@ -900,7 +902,7 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
     }
     const terminal = ["completed", "failed"];
     for (const [key, issued] of Object.entries(s.operations)) {
-      if (!own(issued) || !exact(issued, ["id", "commandSequence", "step", "phaseRef", "targetRef", "lease", "state", "startedAt", "receiptPhase", "source", "origin", "decisionProviderId", "sourceRef", "originProviderId", "goalSequence", "worldRevision", "occurredAt", "outcomeRef"])
+      if (!own(issued) || !exact(issued, ["id", "commandSequence", "step", "phaseRef", "targetRef", "lease", "state", "issuedAt", "startedAt", "receiptPhase", "source", "origin", "decisionProviderId", "sourceRef", "originProviderId", "goalSequence", "worldRevision", "occurredAt", "outcomeRef"])
         || !count(issued.commandSequence) || issued.commandSequence < 1 || issued.commandSequence > s.actor.revision
         || !count(issued.step) || issued.step >= 64 || issued.id !== key || key !== operationKey(s.actor.worldId, s.actor.actorId, issued.commandSequence, issued.step)
         || !id(issued.phaseRef) || issued.targetRef !== null && !id(issued.targetRef) || !id(issued.originProviderId) || !validProvenance(issued)
@@ -909,7 +911,8 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
         || !["reserved", "started", "uncertain", "completed", "failed", "not-started"].includes(issued.state)
         || issued.goalSequence !== null && (!count(issued.goalSequence) || !Object.hasOwn(s.goals, String(issued.goalSequence))))
         invalidSnapshot();
-      if (issued.startedAt !== null && (!count(issued.startedAt) || issued.startedAt > s.at)
+      if (!count(issued.issuedAt) || issued.issuedAt > s.at) invalidSnapshot();
+      if (issued.startedAt !== null && (!count(issued.startedAt) || issued.startedAt < issued.issuedAt || issued.startedAt > s.at)
         || ["started", "completed"].includes(issued.state) && issued.startedAt === null
         || issued.state === "not-started" && issued.startedAt !== null)
         invalidSnapshot();
@@ -918,7 +921,7 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
           invalidSnapshot();
       }
       else if (!["started", "uncertain", "completed", "failed", "not-started"].includes(issued.receiptPhase)
-        || !count(issued.worldRevision) || !count(issued.occurredAt) || issued.occurredAt > s.at || !id(issued.outcomeRef)
+        || !count(issued.worldRevision) || !count(issued.occurredAt) || issued.occurredAt < issued.issuedAt || issued.occurredAt > s.at || !id(issued.outcomeRef)
         || issued.state !== issued.receiptPhase && !(issued.state === "reserved" && issued.receiptPhase === "not-started"))
         invalidSnapshot();
       const w = s.work[String(issued.commandSequence)];
@@ -996,10 +999,16 @@ export function restoreActorControl(options: ActorControlOptions, snapshot: unkn
   const controller = createActorControl(options, ports);
   try {
     let candidate = copy(snapshot);
-    if (own(candidate) && candidate.version !== "1.0.0") {
+    if (own(candidate) && candidate.version !== CONTROL_VERSION) {
       if (typeof candidate.version !== "string" || !Object.hasOwn(migrations, candidate.version))
         invalidSnapshot();
+      const previous = copy(candidate);
       candidate = copy(migrations[candidate.version]!(copy(candidate)));
+      // Schema migration cannot roll back accepted work, control rights or the clock.
+      if (!own(candidate)) invalidSnapshot();
+      const migrated = candidate;
+      if (canonical(previous.actor) !== canonical(migrated.actor)
+        || ["at", "mode", "playerAssociated", "consentEpoch", "taskGeneration", "activeGoal", "consent"].some(key => canonical(previous[key]) !== canonical(migrated[key]))) invalidSnapshot();
     }
     controller.load(candidate);
     return controller;
@@ -1017,7 +1026,7 @@ export function replayActorControl(options: ActorControlOptions, records: readon
     for (const raw of records) {
       const record = copy(raw), input = parse(record.input);
       if (!own(record) || !exact(record as unknown as Record<string, unknown>, ["type", "version", "policyVersion", "policyBinding", "continuityRef", "beforeRevision", "afterRevision", "input", "decision"])
-        || record.type !== "actorControlRecord" || record.version !== "1.0.0" || record.policyVersion !== options.policyVersion
+        || record.type !== "actorControlRecord" || record.version !== CONTROL_VERSION || record.policyVersion !== options.policyVersion
         || record.policyBinding !== policyBinding(options) || record.continuityRef !== options.actor.continuityRef
         || record.beforeRevision !== state.actor.revision || input.expectedRevision !== record.beforeRevision
         || input.actorId !== state.actor.actorId || input.worldId !== state.actor.worldId || input.at < state.at

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Bind source-private control outcomes to original operation issue time,
+  retaining that bound across retries and explicit draft1.1 history migration
+  without rolling back work, authority, consent or logical time (#36).
+
 - Exercise source-private actor consent, authority/focus/task fencing, FIFO
   cancellation, disconnect completion, stable effect reconciliation and bounded
   checkpoint replay against neutral world transaction failures (#36). Preserve
