@@ -810,4 +810,10 @@ describe("actor control and accepted outcome replay", () => {
     expect(f.control.snapshot()).toEqual(source);
   });
 
+  it("rejects non-record migration results without replacing the retained source", () => {
+    const f = fixture(), source = { ...f.control.snapshot(), version: "1.0.0" }, before = structuredClone(source);
+    for (const result of [null, [], "invalid"]) expect(() => restoreActorControl(settings(), source, {}, { "1.0.0": () => result })).toThrow("invalid-actor-control-snapshot");
+    expect(source).toEqual(before);
+  });
+
 });
