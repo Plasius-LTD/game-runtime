@@ -1,5 +1,6 @@
 import { createActorFoundation, parseActorCommand } from "./actor-foundation.js";
 import type { ActorFoundationOptions } from "./actor-foundation.js";
+import { copyActorData, canonicalActorData } from "./actor-data.js";
 export type ActorCheckpoint = ReturnType<ReturnType<typeof createActorFoundation>["snapshot"]>;
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const counter = (v: unknown): v is number => Number.isSafeInteger(v) && Number(v) >= 0;
@@ -9,6 +10,7 @@ function fail(): never { throw new TypeError("invalid-actor-snapshot"); }
 /** Source-private structural validator. Host storage authentication and lifecycle permission are separate. */
 export function parseActorCheckpoint(options: ActorFoundationOptions, raw: unknown): ActorCheckpoint {
   try {
+    raw = copyActorData(raw);
     const baseline = createActorFoundation({ ...options, revisionRequired: true }).snapshot();
     if (!record(raw) || !exact(raw, Object.keys(baseline)) || raw.version !== "1.0.0" || raw.revisionRequired !== true)
       fail();
@@ -17,7 +19,7 @@ export function parseActorCheckpoint(options: ActorFoundationOptions, raw: unkno
       if (snapshot[key] !== baseline[key])
         fail();
     for (const key of ["embodiments", "contexts", "bindings"] as const)
-      if (!Array.isArray(snapshot[key]) || snapshot[key].length !== baseline[key].length || JSON.stringify(snapshot[key]) !== JSON.stringify(baseline[key]))
+      if (!Array.isArray(snapshot[key]) || snapshot[key].length !== baseline[key].length || canonicalActorData(snapshot[key]) !== canonicalActorData(baseline[key]))
         fail();
     if (!record(snapshot.authority) || !exact(snapshot.authority as unknown as Record<string, unknown>, ["providerId", "epoch", "kind"]) || !id(snapshot.authority.providerId) || !counter(snapshot.authority.epoch) || !["player", "npc", "script"].includes(snapshot.authority.kind))
       fail();

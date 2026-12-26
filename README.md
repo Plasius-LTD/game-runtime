@@ -481,6 +481,11 @@ source/chooser provenance, closed goals and archive references. A valid new
 structure does not authorize loss of retained history; explicit migration can
 add issue metadata but cannot substitute for an accepted archive transition.
 
+Actor restore accepts equivalent JSON object-key order, including canonical
+private-record storage output. Declared array order, field sets and values remain
+strict. The checkpoint boundary uses the shared bounded, non-executing JSON guard
+before comparison; serialization hooks and accessors are rejected rather than run.
+
 ## Provisional actor memory qualification
 
 Task37 adds source-private bounded recall/belief pages under
