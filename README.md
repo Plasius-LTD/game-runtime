@@ -469,3 +469,11 @@ formats remain unchanged. Unsupported draft1.0 data requires explicit trusted
 retained-history migration; never invent missing issue times. Migration preserves
 the foundation actor, accepted work, clock and control/consent generations.
 No supported actor entry or live checkpoint format has been released yet.
+
+## Provisional memory design
+
+Task37 prepares the separate recall/belief module and private-origin projection
+under [ADR0012](docs/adrs/adr-0012-actor-memory-and-private-recall.md). This is
+design preparation; implementation waits for the deployed, verified-off knowledge
+control. Raw source storage remains in shared storage/RAG contracts, and memory
+links to canonical Task38 concept understanding rather than duplicating it.

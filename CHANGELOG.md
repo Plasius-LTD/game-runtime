@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Document the planned actor memory/private-recall and shared source-retention
+  boundary before knowledge implementation and contract stabilization (#37).
+
 - Bind source-private control outcomes to original operation issue time,
   retaining that bound across retries and explicit draft1.1 history migration
   without rolling back work, authority, consent or logical time (#36).
