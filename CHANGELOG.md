@@ -7,6 +7,10 @@
   Require current revisions for durable commands; keep world effects and ports
   outside snapshots. Patch existing glob/minimatch development overrides.
 
+- Qualify the published Glob1.1.5/Minimatch11.0.10 adapter and pin Vite8.3.7 to remove observed development dependency advisories without restoring Picomatch (#35).
+
+- Enforce provisional command text bounds and finite, cancellable actor service calls with outstanding-work limits and replacement fences (#35).
+
 - Add source-only actor foundation fixtures for portable identity, multiple
   forms, focus fencing, common command admission and optional service ports (#35).
 
