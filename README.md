@@ -396,7 +396,7 @@ unchanged.
 
 ## Persistent actor boundary
 
-`@plasius/game-runtime/actors` provides `createPersistentActor`,
+The unpublished `@plasius/game-runtime/actors` candidate provides `createPersistentActor`,
 `restorePersistentActor` and separately attachable `createActorPorts`. The
 authenticated host supplies actor/world/continuity identity and bindings. Every
 persistent command requires the current revision from `actor.view()`. Admission
@@ -406,7 +406,7 @@ and focus; cancellation can retire stale work. No method executes world effects.
 
 Persist `actor.snapshot()` atomically with the host world checkpoint. Restore
 using matching trusted options and a strictly newer authority epoch. Restore
-advances revision/player focus fencing, retains pending work for explicit
+advances revision and focus fencing for every provider kind, retains pending work for explicit
 revalidation/cancellation, and never dispatches it. Receipt storage is bounded;
 old packet revisions remain rejected after receipts expire. Ports and world or
 account facts are excluded from snapshots and the minimal routing view. This

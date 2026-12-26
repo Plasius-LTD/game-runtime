@@ -19,7 +19,7 @@ retire stale work. Neither operation executes world effects.
 
 Restore validates the complete bounded snapshot against trusted actor/world/rules/
 continuity/topology configuration. The authenticated host supplies a strictly
-newer authority generation. Advance the actor revision and player focus generation
+newer authority generation. Advance the actor revision and focus generation for every provider kind
 on restore. Keep old pending entries for explicit revalidation/cancellation, never
 automatic execution. A stale focus remains stale after a player returns to the
 same embodiment. Hosts commit world state, actor settlement and checkpoint as one
