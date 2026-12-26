@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Exercise source-private actor consent, authority/focus/task fencing, FIFO
+  cancellation, disconnect completion, stable effect reconciliation and bounded
+  checkpoint replay against neutral world transaction failures (#36). Preserve
+  historical NPC focus generations before stabilising actor exports.
+
 - Exercise source-private actor checkpoint boundaries, including exhausted revisions/focus and pending-receipt retention, before stable entry qualification (#35/#40).
 
 - Qualify the published Glob1.1.5/Minimatch11.0.10 adapter and pin Vite8.3.7 to remove observed development dependency advisories without restoring Picomatch (#35).

@@ -93,8 +93,8 @@ describe("persistent actor boundary", () => {
   it("restores non-player and unfocused baselines without inventing player focus", () => {
     const npcOptions = { ...options(), initialFocus: null, authority: { providerId: "npc-provider", kind: "npc" as const, epoch: 1 } };
     const actor = createPersistentActor(npcOptions), snapshot = actor.snapshot(), trusted = { ...npcOptions, authority: { ...npcOptions.authority, epoch: 2 } };
-    expect(restorePersistentActor(trusted, snapshot).view()).toMatchObject({ focus: null, focusEpoch: 0, authorityEpoch: 2 });
-    for (const invalid of [{ ...snapshot, focusEpoch: 1 }, { ...snapshot, focus: { embodimentId: "body", contextId: "reach" } }]) expect(() => restorePersistentActor(trusted, invalid)).toThrow("invalid-actor-snapshot");
+    expect(restorePersistentActor(trusted, snapshot).view()).toMatchObject({ focus: null, focusEpoch: 1, authorityEpoch: 2 });
+    for (const invalid of [{ ...snapshot, focusEpoch: -1 }, { ...snapshot, focus: { embodimentId: "body", contextId: "reach" } }]) expect(() => restorePersistentActor(trusted, invalid)).toThrow("invalid-actor-snapshot");
     const player = createPersistentActor(options());player.moveFocus(1, null);expect(restorePersistentActor({ ...options(), authority: { ...options().authority, epoch: 2 } }, player.snapshot()).view().focus).toBeNull();
   });
 
