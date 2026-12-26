@@ -32,3 +32,13 @@ Maintain required coverage, package privacy/build/CJS contracts and CI. Publish
 only through approved CD, and consume the released version in the game. This
 extends ADR0009 after downstream qualification; no production rollout or service
 implementation is implied by adding a library export.
+
+## Control qualification update
+
+The unpublished candidate incorporates ADR0011 and the source-only control
+checkpoint1.1 temporal-proof fixes before stabilization. Actor checkpoints retain
+monotonic focus history through player/NPC changes; the public persistent facade
+does not expose internal lifecycle/receipt primitives. The control reducer remains
+source-private while knowledge and cross-system fixtures qualify. Re-run actual
+packed ESM/CJS/types/browser/legacy consumers after each contract change. No
+registry release or live host adoption is implied by candidate integration.

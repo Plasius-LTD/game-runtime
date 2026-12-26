@@ -416,3 +416,75 @@ handover, offline world effects or enable Harmony rollout. See ADR0010.
 Optional actor service ports accept configurable `timeoutMs` and `maxActive` budgets. Calls pass an abort signal to the adapter and return safe unavailable reasons for cancellation, replacement, timeout, failure or capacity. An uncooperative timed-out invocation retains its slot until it settles. Service budgets do not replace complete action-admission deadlines or authorize world effects.
 
 Source-private actor checkpoint fixtures exercise malformed restore, exhausted counters and preservation of pending receipts. They are qualification harnesses; no `actors` package subpath is published by this foundation change.
+
+## Provisional actor control qualification
+
+Task [#36](https://github.com/Plasius-LTD/game-runtime/issues/36) exercises
+source-private authority, consent, ordered work and replay under
+[ADR0011](docs/adrs/adr-0011-actor-control-and-effect-replay.md). These contracts
+remain outside package exports until the knowledge and host fixtures review
+them. Existing supported imports remain unchanged.
+
+The controller reuses the foundation actor and FIFO. Player/NPC/script providers
+share admission; independent authority, focus, task, consent and revision fences
+reject stale work. Distinct request identities preserve intentional repeated
+actions. Accepted goals survive handover for reassessment, while direct player
+input cancels interrupted delegation. A standing player consent grant is needed
+for ordinary NPC takeover of a player-associated actor and remains revocable
+after a game-authorised absence upgrade. The retained grant keeps its player,
+chooser, logical time and authority-source references when admission caches roll
+over. Core contains no absence timer.
+
+Forced disconnect authorises completion only for the head action proven underway
+before disconnect. Its remaining fixed steps use stable operation identities;
+waiting actions stay queued. Reserved or uncertain work cannot be assumed to
+have started. Returning-player authority fences completion execution; genuine
+issued receipts still reconcile. Cancellation never invents a cancelled world
+effect. Original chooser/source/approval references survive completion by an AI,
+and an approved proposal is not blanket human evidence for every interpreted
+field. Public cognitive routing excludes private checkpoint state.
+
+A host must independently authenticate lifecycle requests, decisions and world
+receipts, validate game laws and consent scope on every reservation, and commit
+actor/world/resource/receipt/outbox changes with compare-and-swap and applicable
+transaction guarantees. Local `accepted` is not durable storage or world success.
+Synchronous authority ports consume already available host decisions; network
+lookups, models, deadlines and cancellation belong outside the reducer. Never
+expose checkpoint hydration as a client permission or feed raw client history
+back as authoritative learning evidence.
+
+Snapshots and replay records bind the actor, world, continuity and exact policy
+limits. Restore requires explicit authorised resume before new intentional work;
+it can reconcile already-issued receipts. Migrations are explicit, pure and
+validated before replacement. Replay uses bounded pages and a matching retained
+baseline, without calling models, policy or world services. Failed migrations or
+conflicts preserve the prior valid checkpoint. Hosts authenticate the current
+checkpoint and its journal position; a structurally valid old snapshot is not
+permission to roll back live world authority.
+
+Admission receipts, operation records, goals and replay pages are configurable
+bounded caches, additionally subject to the existing 256KiB state limit. Only
+a world-authorised archive transition may compact terminal operations and
+unreferenced closed goals after proving durable history retention. Active or
+uncertain operations are retained. A later outcome missing from the cache
+requires authoritative journal reconciliation; it cannot create a new operation
+identity. Full source history belongs in the host's scoped journal/blob store.
+Actor/form/context resource references include world and actor identity; the
+world retains balances, costs and progression decisions.
+
+The owning site evaluates `harmony.actor.runtime.enabled`; disabling admission
+must preserve authorised receipt reconciliation and retained history. The
+library has no remote flag client. Runtime/services rollout remains off during
+qualification, and Analyst confidence (90%), complete deadline (250ms) and
+accuracy gates are unchanged. Neutral world fixtures cover conflicting writers,
+failed writes, lost acknowledgements, shared resources and replay. They are not
+production storage, live model or gameplay load qualification.
+
+The source-only control snapshot/record draft is now `1.1.0`: each operation
+retains its original `issuedAt` on the accepted logical clock. Receipts must
+fall between original issue and accepted receipt time. Retries keep that first
+issue bound so genuine late outcomes remain reconcilable. Input and foundation
+formats remain unchanged. Unsupported draft1.0 data requires explicit trusted
+retained-history migration; never invent missing issue times. Migration preserves
+the foundation actor, accepted work, clock and control/consent generations.
+No supported actor entry or live checkpoint format has been released yet.

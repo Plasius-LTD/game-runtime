@@ -12,3 +12,4 @@
 - [ADR 0009: Portable actor fixture boundary](adr-0009-portable-actor-fixture-boundary.md)
 
 - [ADR 0010: Persistent actor checkpoints](adr-0010-persistent-actor-checkpoints.md).
+- [ADR0011: Actor control, consent and effect replay](adr-0011-actor-control-and-effect-replay.md)

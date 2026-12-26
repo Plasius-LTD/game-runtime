@@ -129,7 +129,7 @@ export function createActorFoundation(options: ActorFoundationOptions, restored?
   const revisionRequired = options.revisionRequired ?? false;
   const receiptLimit = Math.max(16, queueLimit * 2);
   const { providerId, epoch, kind } = options.authority;
-  const authority = { providerId, epoch, kind };
+  let authority = { providerId, epoch, kind };
   if (![actorId, worldId, rulesVersion, continuityRef, authority.providerId].every(isId)
     || !isCounter(authority.epoch) || !["player", "npc", "script"].includes(authority.kind)
     || !isCounter(queueLimit) || queueLimit < 1 || queueLimit > 4096 || typeof revisionRequired !== "boolean") invalidOptions();
@@ -209,6 +209,43 @@ export function createActorFoundation(options: ActorFoundationOptions, restored?
     return { actorId, providerId: authority.providerId, authorityEpoch: authority.epoch, focusEpoch, revision, focus: focus && { ...focus } };
   }
 
+  /** Trusted lifecycle primitive. Host/control policy authorizes the incoming provider independently. */
+  function transferAuthority(request: {
+    expectedRevision: number; expectedAuthorityEpoch: number; expectedFocusEpoch: number;
+    providerId: string; kind: ActorAuthority["kind"]; target: ActorTarget | null;
+  }): { status: "changed"; revision: number; authorityEpoch: number; focusEpoch: number }
+    | { status: "revision-conflict" | "stale-authority" | "stale-focus" | "invalid-authority" | "invalid-target" | "sequence-exhausted" } {
+    if (!isId(request.providerId) || !["player", "npc", "script"].includes(request.kind)) return { status: "invalid-authority" };
+    if (request.expectedRevision !== revision) return { status: "revision-conflict" };
+    if (request.expectedAuthorityEpoch !== authority.epoch) return { status: "stale-authority" };
+    if (request.expectedFocusEpoch !== focusEpoch) return { status: "stale-focus" };
+    if (request.target !== null && (request.kind !== "player" || !bindings.has(bindingKey(request.target)))) return { status: "invalid-target" };
+    if (!isCounter(revision + 1) || !isCounter(authority.epoch + 1) || !isCounter(focusEpoch + 1)) return { status: "sequence-exhausted" };
+    authority = { providerId: request.providerId, kind: request.kind, epoch: authority.epoch + 1 };
+    focus = request.target && { embodimentId: request.target.embodimentId, contextId: request.target.contextId };
+    revision++;focusEpoch++;
+    return { status: "changed", revision, authorityEpoch: authority.epoch, focusEpoch };
+  }
+
+  /** Internal metadata revision, never a world effect or a public authority grant. */
+  function touch(expectedRevision: number): { status: "changed"; revision: number } | { status: "revision-conflict" | "sequence-exhausted" } {
+    if (expectedRevision !== revision) return { status: "revision-conflict" };
+    if (!isCounter(revision + 1)) return { status: "sequence-exhausted" };
+    return { status: "changed", revision: ++revision };
+  }
+
+  /** Internal retirement after the controller validates an issued operation's authoritative receipt. */
+  function retire(sequence: number, expectedRevision: number): ActorSettlement {
+    if (!isCounter(sequence) || sequence < 1 || !isCounter(expectedRevision)) return { status: "invalid-settlement" };
+    if (expectedRevision !== revision) return { status: "revision-conflict" };
+    const head = pending[0];
+    if (!head) return { status: "empty" };
+    if (head.sequence !== sequence) return { status: "not-head" };
+    if (!isCounter(revision + 1)) return { status: "sequence-exhausted" };
+    pending.shift();trimReceipts();
+    return { status: "settled", revision: ++revision };
+  }
+
   function settle(sequence: number, expectedRevision: number, disposition: "committed" | "cancelled"): ActorSettlement {
     if (!isCounter(sequence) || sequence < 1 || !isCounter(expectedRevision) || !["committed", "cancelled"].includes(disposition)) return { status: "invalid-settlement" };
     if (expectedRevision !== revision) return { status: "revision-conflict" };
@@ -219,9 +256,7 @@ export function createActorFoundation(options: ActorFoundationOptions, restored?
       if (head.command.providerId !== authority.providerId || head.command.authorityEpoch !== authority.epoch) return { status: "stale-authority" };
       if (head.command.focusEpoch !== focusEpoch || authority.kind === "player" && !sameTarget(head.command, focus)) return { status: "stale-focus" };
     }
-    if (!isCounter(revision + 1)) return { status: "sequence-exhausted" };
-    pending.shift(); trimReceipts();
-    return { status: "settled", revision: ++revision };
+    return retire(sequence, expectedRevision);
   }
 
   function snapshot() {
@@ -236,7 +271,7 @@ export function createActorFoundation(options: ActorFoundationOptions, restored?
     };
   }
 
-  return { submit, moveFocus, view, snapshot, settle };
+  return { submit, moveFocus, view, snapshot, settle, transferAuthority, touch, retire };
 }
 
 /** Separately attachable service categories; adapters run only in the host. */

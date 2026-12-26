@@ -6,6 +6,14 @@
   identity restore, newer authority/focus fencing and head-only settlement.
   Require current revisions for durable commands; keep world effects and ports
   outside snapshots. Patch existing glob/minimatch development overrides.
+- Bind source-private control outcomes to original operation issue time,
+  retaining that bound across retries and explicit draft1.1 history migration
+  without rolling back work, authority, consent or logical time (#36).
+
+- Exercise source-private actor consent, authority/focus/task fencing, FIFO
+  cancellation, disconnect completion, stable effect reconciliation and bounded
+  checkpoint replay against neutral world transaction failures (#36). Preserve
+  historical NPC focus generations before stabilising actor exports.
 
 - Exercise source-private actor checkpoint boundaries, including exhausted revisions/focus and pending-receipt retention, before stable entry qualification (#35/#40).
 
