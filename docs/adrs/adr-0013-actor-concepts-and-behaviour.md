@@ -1,9 +1,11 @@
 # ADR 0013: Canonical concepts and separate behaviour evidence
 
-Status: Proposed for game-runtime38 / site2610 / Feature2604 / Epic2602.
+Status: Implemented provisionally in source for game-runtime38 / site2610 /
+Feature2604 / Epic2602; cross-system and release qualification pending.
 Knowledge control is deployed and verified disabled/default-disabled/0%.
-Source implementation follows qualified memory/control draft1.2. No stable actor
-export or live learning service is enabled by this design.
+Source implementation follows memory/control draft1.2 merged in PR46 as2badd9c,
+with successful exact-main CI52014192095. No stable actor export or live learning
+service is enabled by this implementation.
 
 ## Reuse and authority
 
@@ -79,6 +81,13 @@ are validated before any replacement. The same actor's current authenticated
 manifest publishes roots conditionally and supplies the revision for recall.
 Stale/failed publication preserves the previous valid roots and views.
 
+A composite immutable manifest may group memory, concepts and behaviour into one
+publication. Its root revision is distinct from individual component revisions.
+The host verifies the exact loaded artifact, scope and source generation against
+the current authenticated manifest before passing each page revision to a
+projection. Revision equality alone is not artifact authentication and must not
+expose a losing staged candidate with the same local revision as a committed page.
+
 Cognitive views are detached allowlists with explicit omission counts/flags.
 Expose concept values and actor-appropriate explanations or bounded tendency
 aggregates, not private journals, true dream origin, controllers or privileged
@@ -107,3 +116,31 @@ gates; passing a pure fixture does not mark them complete.
 All limits remain configurable. Runtime/services/knowledge controls stay off.
 Analyst confidence90%, complete250ms deadline and existing accuracy checks remain
 unchanged.
+
+## Current provisional formats and evidence
+
+Concept and behaviour page/input/record drafts are1.0.0 and remain source-private.
+They reuse the bounded non-executing actor-data boundary and common source/scope
+validation. A concept outcome names exact prior revision/value, earned value,
+study/experience/correction method, facets, public evidence and private world
+receipt/definition/source references. A changed definition needs explicit
+incompatibility/migration handling. Normal learning retains accumulated evidence;
+an accepted correction replaces its explanation, independently from mastery.
+
+Behaviour retains exact bounded signals, classification method and chooser kind.
+Weighted aggregates use exact intermediate integer arithmetic, rejecting unsafe
+output ranges atomically. The purpose-specific player view cannot coerce an array
+or other value into a human chooser category. Source scope/order, stale baselines,
+withdrawal identity, byte/count capacity and unsupported replay are fail-closed.
+Replay applies recorded classification/learning outcomes rather than regenerating
+them. Source journals retain the complete accepted history beyond these pages.
+
+Requirements-first concept/behaviour files failed before their implementations
+existed. A separate negative test reproduced coerced chooser arrays being accepted
+and passed after strict string validation. Neutral tests exercise study threshold
+and configured rates; the combined control/memory/learning fixture includes five
+accepted study/practice outcomes, consented handover, independent clone choices,
+faded recall, persistent understanding, explicit correction and unchanged mastery.
+It preserves accepted repeated FIFO entries and replays without authority/model
+calls. This is neutral fixture evidence, not a claim of hosted MCC authority or
+production storage integration.

@@ -6,8 +6,11 @@
   preserve array order and strict declared topology, and reject active
   serialization hooks before they execute at the checkpoint boundary (#35).
 
-- Define canonical concept outcomes and independent, purpose-specific behaviour
-  evidence before Task38 implementation and cross-system qualification (#38).
+- Add source-private canonical earned concept outcomes and separate sourced
+  behaviour profiles, with explicit correction, purpose-specific chooser
+  attribution, withdrawal/rebuild fencing and callback-free retained replay.
+  Preserve knowledge through recall decay, embodiment and consented NPC control;
+  world authority still owns study admission, rates, mastery and execution (#38).
 
 - Add source-private bounded weighted memory pages, fallible evidence-linked
   beliefs, explicit fractional decay, revision-guarded sourced compaction and
