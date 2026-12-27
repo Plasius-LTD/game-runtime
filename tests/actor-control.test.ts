@@ -257,8 +257,8 @@ describe("actor control and accepted outcome replay", () => {
     const saved = structuredClone(source);
     expect(() => restoreActorControl(settings(), source)).toThrow();
     expect(() => restoreActorControl(settings(), source, {}, { legacy: () => { throw Error("private migration detail"); } })).toThrow("invalid-actor-control-snapshot");
-    const restored = restoreActorControl(settings(), source, {}, { legacy: old => ({ ...(old as typeof source), version: "1.1.0" }) });
-    expect(restored.snapshot().version).toBe("1.1.0");
+    const restored = restoreActorControl(settings(), source, {}, { legacy: old => ({ ...(old as typeof source), version: "1.2.0" }) });
+    expect(restored.snapshot().version).toBe("1.2.0");
     expect(source).toEqual(saved);
   });
   it("retries a proven-not-started operation under the same identity and ignores its old acknowledgement", () => {
@@ -793,7 +793,7 @@ describe("actor control and accepted outcome replay", () => {
     for (const op of Object.values(legacy.operations)) delete op.issuedAt;
     const records = f.records.map(record => ({ ...record, version: "1.0.0", policyBinding: "draft-policy" }));const calls = f.authorize.mock.calls.length;
     expect(() => restoreActorControl(settings(), legacy)).toThrow();expect(() => replayActorControl(settings(), records as unknown as ActorControlRecord[])).toThrow();
-    const rebuild = () => replayActorControl(settings(), records.map(record => ({ ...record, version: "1.1.0" as const, policyBinding: current.policyBinding })));
+    const rebuild = () => replayActorControl(settings(), records.map(record => ({ ...record, version: "1.2.0" as const, policyBinding: current.policyBinding })));
     const restored = restoreActorControl(settings(), legacy, {}, { "1.0.0": rebuild });expect(restored.snapshot()).toEqual(current);
     expect(() => restoreActorControl(settings(), legacy, {}, { "1.0.0": () => replayActorControl(settings(), f.records.slice(0, 1)) })).toThrow("invalid-actor-control-snapshot");
     expect(f.control.snapshot()).toEqual(original);expect(f.authorize).toHaveBeenCalledTimes(calls);
@@ -814,6 +814,55 @@ describe("actor control and accepted outcome replay", () => {
     const f = fixture(), source = { ...f.control.snapshot(), version: "1.0.0" }, before = structuredClone(source);
     for (const result of [null, [], "invalid"]) expect(() => restoreActorControl(settings(), source, {}, { "1.0.0": () => result })).toThrow("invalid-actor-control-snapshot");
     expect(source).toEqual(before);
+  });
+
+  it.each(["remove-outcome", "rewrite-outcome", "rewrite-provenance", "invent-archive"])("rejects a migration that silently changes retained history: %s", variant => {
+    const f = fixture();f.accept(action());const opId = operationId(f.accept({ kind: "reserve" }));f.accept(receipt(f.control, opId, "completed", 1));
+    const current = f.control.snapshot(), before = structuredClone(current);
+    const legacy = { ...structuredClone(current), version: "1.0.0", policyBinding: "draft-policy", operations: structuredClone(current.operations) as unknown as Record<string, Record<string, unknown>> };
+    for (const op of Object.values(legacy.operations)) delete op.issuedAt;
+    const changed = structuredClone(current);
+    if (variant === "remove-outcome") changed.operations = {};
+    if (variant === "rewrite-outcome") changed.operations[opId]!.outcomeRef = "invented-outcome";
+    if (variant === "rewrite-provenance") changed.operations[opId]!.sourceRef = "invented-source";
+    if (variant === "invent-archive") changed.archiveRef = "not-an-accepted-archive";
+    expect(() => restoreActorControl(settings(), legacy, {}, { "1.0.0": () => changed })).toThrow("invalid-actor-control-snapshot");
+    expect(f.control.snapshot()).toEqual(before);
+  });
+  it.each(["remove-goal", "rewrite-goal"])("preserves completed-goal provenance through schema migration: %s", variant => {
+    const f = fixture();f.accept({ kind: "command", commandKind: "delegate-goal", intent: "study", target: body, phases: [], targetRef: null });f.accept({ kind: "activate-goal" });
+    const sequence = f.control.snapshot().activeGoal!;f.accept({ kind: "goal-done", goalSequence: sequence, outcomeRef: "completed-study" });
+    const current = f.control.snapshot(), legacy = { ...structuredClone(current), version: "1.0.0", policyBinding: "draft-policy" }, changed = structuredClone(current);
+    if (variant === "remove-goal") changed.goals = {};else changed.goals[String(sequence)]!.sourceRef = "invented-source";
+    expect(() => restoreActorControl(settings(), legacy, {}, { "1.0.0": () => changed })).toThrow("invalid-actor-control-snapshot");
+    expect(f.control.snapshot()).toEqual(current);
+  });
+
+  it("rejects malformed prior history even when a migration returns a structurally valid replacement", () => {
+    const f = fixture();f.accept(action());const opId = operationId(f.accept({ kind: "reserve" }));f.accept(receipt(f.control, opId, "completed", 1));
+    const current = f.control.snapshot();
+    for (const operations of [null, [], { [opId]: null }]) {
+      const legacy = { ...structuredClone(current), version: "1.0.0", operations }, before = structuredClone(legacy);
+      expect(() => restoreActorControl(settings(), legacy, {}, { "1.0.0": () => current })).toThrow("invalid-actor-control-snapshot");
+      expect(legacy).toEqual(before);
+    }
+  });
+
+  it("preserves a previously accepted archive across migration without recreating retired outcomes", () => {
+    const f = fixture();f.accept(action());const opId = operationId(f.accept({ kind: "reserve" }));f.accept(receipt(f.control, opId, "completed", 1));
+    f.accept({ kind: "archive", operationIds: [opId], goalSequences: [], archiveRef: "durable-source-history" });
+    const current = f.control.snapshot(), legacy = { ...structuredClone(current), version: "1.0.0", policyBinding: "draft-policy" };
+    expect(restoreActorControl(settings(), legacy, {}, { "1.0.0": () => current }).snapshot()).toEqual(current);
+    expect(() => restoreActorControl(settings(), legacy, {}, { "1.0.0": () => ({ ...current, archiveRef: null }) })).toThrow("invalid-actor-control-snapshot");
+    expect(replayActorControl(settings(), f.records)).toEqual(current);
+  });
+
+  it("rejects inherited array serialization hooks before invoking them or authority", () => {
+    const f = fixture();let called = 0;
+    const phases = Object.setPrototypeOf(["perform"], { toJSON() { called++;return ["perform"]; } });
+    const before = f.control.snapshot();
+    expect(f.apply(action("inspect", phases)).status).toBe("invalid-input");
+    expect(called).toBe(0);expect(f.authorize).not.toHaveBeenCalled();expect(f.control.snapshot()).toEqual(before);
   });
 
 });

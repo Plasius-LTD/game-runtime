@@ -10,6 +10,30 @@
   identity restore, newer authority/focus fencing and head-only settlement.
   Require current revisions for durable commands; keep world effects and ports
   outside snapshots. Patch existing glob/minimatch development overrides.
+
+- Qualify source-private typed plan bindings and atomic ordered Control batches
+  using shared adaptive-intent contracts. Preserve exact spatial values, A/B/A
+  occurrences, input1.0 and existing APIs; keep actual host, cross-character
+  delegation, semantic and complete-deadline qualification as release gates (#42).
+
+- Restore equivalent actor JSON after canonical storage reorders object keys;
+  preserve array order and strict declared topology, and reject active
+  serialization hooks before they execute at the checkpoint boundary (#35).
+
+- Add source-private canonical earned concept outcomes and separate sourced
+  behaviour profiles, with explicit correction, purpose-specific chooser
+  attribution, withdrawal/rebuild fencing and callback-free retained replay.
+  Preserve knowledge through recall decay, embodiment and consented NPC control;
+  world authority still owns study admission, rates, mastery and execution (#38).
+
+- Add source-private bounded weighted memory pages, fallible evidence-linked
+  beliefs, explicit fractional decay, revision-guarded sourced compaction and
+  withdrawal/replay. Keep real origins outside cognitive views and publish
+  staged roots through the same actor revision under provisional control1.2;
+  no stable export or live service is enabled (#37).
+
+- Preserve retained operation outcomes, closed-goal provenance and archive
+  references during provisional control schema migration (#36).
 - Bind source-private control outcomes to original operation issue time,
   retaining that bound across retries and explicit draft1.1 history migration
   without rolling back work, authority, consent or logical time (#36).

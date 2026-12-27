@@ -13,4 +13,9 @@
 
 - [ADR 0010: Persistent actor checkpoints](adr-0010-persistent-actor-checkpoints.md).
 - [ADR0011: Actor control, consent and effect replay](adr-0011-actor-control-and-effect-replay.md)
+
+- [ADR0012: Actor memory, private origin and replayed recall](adr-0012-actor-memory-and-private-recall.md)
+- [ADR0013: Canonical concepts and separate behaviour evidence](adr-0013-actor-concepts-and-behaviour.md)
+- [ADR0014: Typed plans and ordered Control admission](adr-0014-typed-plans-and-ordered-control-admission.md)
+
 - [ADR0015: One supported actor Control owner](adr-0015-supported-actor-control-owner.md)
