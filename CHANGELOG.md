@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- Add one Control owner through the actors entry, with explicit authorised
+  restore/resume, consent, ordered work, private continuity and callback-free
+  replay. Add optional pure knowledge/plan entries, preserving stable APIs and
+  keeping live host/model rollout gates closed (#40).
+
+- Use released Schema1.5.9 for the actual packed plan validator, retaining the
+  requirements-first invalid action-node regression and strict ESM/CJS/browser/
+  declaration consumers without downstream AI/Node/UI dependencies (#40).
+- Inline optional plan declaration types and qualify every optional entry in
+  strict installed ESM/CJS consumers, preventing a missing development-only AI
+  dependency from breaking downstream TypeScript builds (#40).
+
 - Qualify source-private typed plan bindings and atomic ordered Control batches
   using shared adaptive-intent contracts. Preserve exact spatial values, A/B/A
   occurrences, input1.0 and existing APIs; keep actual host, cross-character
@@ -25,7 +37,6 @@
 
 - Preserve retained operation outcomes, closed-goal provenance and archive
   references during provisional control schema migration (#36).
-
 - Bind source-private control outcomes to original operation issue time,
   retaining that bound across retries and explicit draft1.1 history migration
   without rolling back work, authority, consent or logical time (#36).

@@ -22,7 +22,12 @@ export async function buildEntry(name, { outDir = "dist" } = {}, { compile = bui
     { outfile: `${output}.js`, format: "esm" },
     { outfile: `${output}.cjs`, format: "cjs" },
   ]) await compile({ ...input, ...formatOptions });
-  const [declaration] = declarations([{ filePath: `src/${name}.ts`, output: { exportReferencedTypes: false } }], { preferredConfigPath: "tsconfig.json" });
+  const [declaration] = declarations([{
+    filePath: `src/${name}.ts`, output: { exportReferencedTypes: false },
+    // This optional entry bundles shared pure helpers, so its referenced types
+    // must not require consumers to install the development-only AI package.
+    ...(name === "actors/plans" ? { libraries: { inlinedLibraries: ["@plasius/ai"] } } : {}),
+  }], { preferredConfigPath: "tsconfig.json" });
   if (typeof declaration !== "string" || !declaration.trim()) throw new TypeError("Missing public declaration output.");
   mkdirSync(dirname(output), { recursive: true });
   // Both formats have the same named API and no relative declaration imports.

@@ -6,17 +6,17 @@ it("uses the verified Plasius adapter for every matcher resolution without origi
   const manifest = JSON.parse(readFileSync("package.json", "utf8"));
   const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
   expect(manifest.overrides.picomatch).toBe("npm:@plasius/glob@1.1.5");
-  expect(manifest.overrides.minimatch).toBe("11.0.10");
+  expect(manifest.overrides.minimatch).toBe("11.0.22");
   const packages = Object.entries(lock.packages) as [string, { name?: string; version?: string; resolved?: string; integrity?: string }][];
   expect(manifest.devDependencies.vite).toBe("8.3.7");
-  const vite = JSON.parse(readFileSync("node_modules/vite/package.json", "utf8"));
-  expect(vite.version).toBe("8.3.7");
+  expect(JSON.parse(readFileSync("node_modules/vite/package.json", "utf8")).version).toBe("8.3.7");
+  expect(JSON.parse(readFileSync("node_modules/rolldown/package.json", "utf8")).version).toBe("1.2.19");
   const aliases = packages.filter(([path]) => /(?:^|\/)node_modules\/picomatch$/.test(path));
   expect(aliases.length).toBeGreaterThan(0);
   for (const [path, value] of packages) {
     expect(value.name).not.toBe("picomatch");
     expect(value.resolved ?? "").not.toMatch(/registry\.npmjs\.org\/picomatch\//);
-    if (/(?:^|\/)node_modules\/minimatch$/.test(path)) expect(value.version).toBe("11.0.10");
+    if (/(?:^|\/)node_modules\/minimatch$/.test(path)) expect(value.version).toBe("11.0.22");
     const file = join(path, "package.json");
     if (path && existsSync(file)) expect(JSON.parse(readFileSync(file, "utf8")).name).not.toBe("picomatch");
   }

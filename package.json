@@ -30,6 +30,21 @@
       "types": "./dist/browser.d.ts",
       "import": "./dist/browser.js",
       "require": "./dist/browser.cjs"
+    },
+    "./actors": {
+      "types": "./dist/actors.d.ts",
+      "import": "./dist/actors.js",
+      "require": "./dist/actors.cjs"
+    },
+    "./actors/knowledge": {
+      "types": "./dist/actors/knowledge.d.ts",
+      "import": "./dist/actors/knowledge.js",
+      "require": "./dist/actors/knowledge.cjs"
+    },
+    "./actors/plans": {
+      "types": "./dist/actors/plans.d.ts",
+      "import": "./dist/actors/plans.js",
+      "require": "./dist/actors/plans.cjs"
     }
   },
   "scripts": {
@@ -79,6 +94,7 @@
     "eslint": "^10.7.0",
     "fake-indexeddb": "6.2.8",
     "globals": "^17.7.0",
+    "rolldown": "1.2.19",
     "tsx": "^4.23.1",
     "typescript": "^6.0.3",
     "vite": "8.3.7",
@@ -100,13 +116,13 @@
   "overrides": {
     "brace-expansion": "^5.0.9",
     "esbuild": "$esbuild",
-    "minimatch": "11.0.10",
+    "minimatch": "11.0.22",
     "picomatch": "npm:@plasius/glob@1.1.5"
   },
   "engines": {
     "node": ">=24"
   },
   "dependencies": {
-    "@plasius/schema": "1.4.9"
+    "@plasius/schema": "1.5.9"
   }
 }

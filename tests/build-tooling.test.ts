@@ -39,6 +39,9 @@ it("emits both formats and self-contained declarations without changing external
     for (const extension of ["d.ts", "d.cts"]) {
       expect(readFileSync(join(output, `saves.${extension}`), "utf8")).toBe("export declare const value: unknown;\n");
     }
+    await buildEntry("actors/plans", { outDir: output }, { compile, declarations });
+    expect(declarations).toHaveBeenLastCalledWith([{ filePath: "src/actors/plans.ts", output: { exportReferencedTypes: false }, libraries: { inlinedLibraries: ["@plasius/ai"] } }], { preferredConfigPath: "tsconfig.json" });
+    for (const extension of ["d.ts", "d.cts"]) expect(readFileSync(join(output, "actors", `plans.${extension}`), "utf8")).toBe("export declare const value: unknown;\n");
   } finally { rmSync(output, { recursive: true, force: true }); }
 });
 
@@ -66,8 +69,8 @@ it("cleans stale output before rebuilding and never deletes the repository or it
   try {
     writeFileSync(join(output, "stale.js"), "stale output");
     await buildPackage(run, { outDir: output });
-    expect(run).toHaveBeenCalledTimes(4);
-    expect(run.mock.calls.map(call => (call as any[])[0])).toEqual(["index", "saves", "browser-recovery", "browser"]);
+    expect(run).toHaveBeenCalledTimes(7);
+    expect(run.mock.calls.map(call => (call as any[])[0])).toEqual(["index", "saves", "browser-recovery", "browser", "actors", "actors/knowledge", "actors/plans"]);
     const failure = vi.fn(async () => { throw new Error("entry build failed"); });
     await expect(buildPackage(failure, { outDir: output })).rejects.toThrow("entry build failed");
     expect(failure).toHaveBeenCalledOnce();
