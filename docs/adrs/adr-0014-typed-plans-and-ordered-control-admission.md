@@ -1,12 +1,13 @@
 # ADR0014: Typed plans and ordered Control admission
 
-Status: Proposed for Task42 / site2665 / Feature2606 / Epic2602. Source-private
-qualification precedes a supported export, host adoption or rollout. Inherit
+Status: First source-private slice implemented for Task42 / site2665 /
+Feature2606 / Epic2602; exact-head CI and full host qualification pending.
+Qualification precedes a supported export, host adoption or rollout. Inherit
 `harmony.actor.services.enabled`; the owning site keeps services and runtime off.
 
 ## Reuse and ownership
 
-Use the released `@plasius/ai`1.4.1 adaptive-intent types, parsers, semantic plan
+Use the released `@plasius/ai`1.6.0 focused adaptive-intent types, parsers, semantic plan
 assessment and freshness comparison. Do not copy their validators or invent a
 second spatial taxonomy. Keep recognition, confidence calibration, registration,
 language profiles and evidence qualification outside the deterministic actor.
@@ -14,10 +15,15 @@ The game supplies available actions, phases, coordinate frames, entity/region
 revisions, knowledge and actual outcomes. Parsed geometry is not permission.
 
 The AI package is a pinned development dependency for this source-only slice.
-No actor entry is added to the manifest. Before stabilisation, qualify an isolated
-bundle containing only the shared pure helpers: no React, provider, credential,
-network or heavy initial-load dependency may enter the portable actor. If that
-cannot be demonstrated, add an upstream pure entry before supported adoption.
+No actor entry is added to the manifest. The requirements-first browser bundle
+failed on the old root's Node provider imports; strict upstream type consumers
+also exposed indirect Buffer declarations. AI Task89/PR90 added a pure focused
+entry and rollout type leaf, released through approved CD52036991698 at1.6.0
+after exact release-commit CI52036886063. Registry metadata and publication were
+verified before adoption. Keep isolated ESM/CJS/browser and standalone declaration
+checks: no React, provider, credential, network or heavy initial-load dependency
+may enter the portable actor. Supported entry packaging still requires its own
+final review and approved release.
 
 ## One queue, typed payloads outside its routing view
 
