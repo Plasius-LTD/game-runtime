@@ -41,6 +41,9 @@ export type ActorControlOperation = ({
   kind: "command";
   commandKind: "direct-action" | "delegate-goal";
 } & ActorControlAction) | {
+  kind: "commands";
+  actions: NamedAction[];
+} | {
   kind: "activate-goal";
 } | {
   kind: "cancel";
@@ -108,7 +111,7 @@ export type ActorControlOperation = ({
 /** Immutable request identity binds one input to its actor, world and expected revision. */
 export interface ActorControlInput {
   type: "actorControlInput";
-  version: "1.0.0";
+  version: "1.0.0" | "1.1.0";
   id: string;
   actorId: string;
   worldId: string;
@@ -308,6 +311,7 @@ function operation(v: unknown): v is ActorControlOperation {
     return false;
   switch (v.kind) {
     case "command": return exact(v, ["kind", "commandKind", "intent", "target", "phases", "targetRef"]) && ["direct-action", "delegate-goal"].includes(String(v.commandKind)) && action(Object.fromEntries(Object.entries(v).filter(([k]) => k !== "kind" && k !== "commandKind"))) && (v.commandKind === "delegate-goal" ? (v.phases as unknown[]).length === 0 : (v.phases as unknown[]).length > 0);
+    case "commands": return exact(v, ["kind", "actions"]) && Array.isArray(v.actions) && v.actions.length > 0 && v.actions.length <= 64 && v.actions.every(a => action(a, true) && a.phases.length > 0) && new Set(v.actions.map(a => a.id)).size === v.actions.length;
     case "activate-goal":
     case "disconnect":
     case "resume":
@@ -330,7 +334,7 @@ function operation(v: unknown): v is ActorControlOperation {
 }
 function parse(raw: unknown): ActorControlInput {
   const v = copy(raw);
-  if (!own(v) || !exact(v, ["type", "version", "id", "actorId", "worldId", "expectedRevision", "at", "lease", "operation"]) || v.type !== "actorControlInput" || v.version !== "1.0.0" || !id(v.id) || !id(v.actorId) || !id(v.worldId) || !count(v.expectedRevision) || !count(v.at) || !operation(v.operation))
+  if (!own(v) || !exact(v, ["type", "version", "id", "actorId", "worldId", "expectedRevision", "at", "lease", "operation"]) || v.type !== "actorControlInput" || !["1.0.0", "1.1.0"].includes(String(v.version)) || !id(v.id) || !id(v.actorId) || !id(v.worldId) || !count(v.expectedRevision) || !count(v.at) || !operation(v.operation) || v.version === "1.0.0" && v.operation.kind === "commands")
     fail("invalid-input");
   const lease = v.lease;
   if (lease !== null && (!own(lease) || !exact(lease, ["authorityEpoch", "focusEpoch", "taskGeneration", "consentEpoch", "expiresAt"]) || !Object.values(lease).every(count)))
@@ -420,6 +424,16 @@ function transition(options: ActorControlOptions, s: ActorControlSnapshot, input
   };
   const finishTransfer = (providerId: string, kind: ProviderKind, focus: ActorTarget | null) => { transfer(actor, providerId, kind, focus); reassess(s); };
   switch (op.kind) {
+    case "commands": {
+      checkLease(s, input);
+      if (!live(s) || !permittedSource(s, d))
+        fail("unauthorized");
+      if (d.source === "player")
+        cancelGoal(s);
+      for (const a of op.actions)
+        addAction(s, actor, a, "direct-action", d.source, null, d.reference, d.origin, d.decisionProviderId);
+      break;
+    }
     case "command": {
       checkLease(s, input);
       if (!live(s) || !permittedSource(s, d))
@@ -757,7 +771,7 @@ export function createActorControl(options: ActorControlOptions, ports: Ports = 
         return { status: "resume-required" };
       if (input.at < state.at)
         return { status: "invalid-input" };
-      if (["command", "activate-goal", "plan", "reassess-goal", "focus", "reserve"].includes(input.operation.kind))
+      if (["command", "commands", "activate-goal", "plan", "reassess-goal", "focus", "reserve"].includes(input.operation.kind))
         checkLease(state, input);
       let approved: unknown;
       try {

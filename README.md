@@ -82,6 +82,27 @@ proof of server authority or entitlement.
 
 ## Portable actor fixtures
 
+Typed action-plan intake is being qualified privately under
+[ADR0014](docs/adrs/adr-0014-typed-plans-and-ordered-control-admission.md) and
+[TDR0005](docs/tdrs/tdr-0005-typed-plan-qualification.md). It reuses shared spatial
+contracts and the existing Control queue. No actor export or live action route is
+enabled; final world authority and independent semantic/deadline evidence remain
+required.
+
+The source adapter retains immutable shared typed plans and prepares an ordered
+Control input. A direct batch appends all occurrences to the existing FIFO or
+leaves the prior checkpoint intact. Input1.1 adds this operation; legacy input1.0
+retains its original commands. Typed arguments stay outside routing views and
+are resolved through private per-occurrence artifact references.
+
+Preparation requires current host snapshots and authenticated calibration at
+>=0.90 under the original250ms lease. The actual controller still checks consent,
+epochs, restore/resume and capacity; the native host must check every action,
+knowledge, target, revocation and deadline again at final admission/execution.
+Cross-character delegation trees reject as a whole until their consenting,
+recoverable host protocol is qualified. Source fixtures do not establish model
+accuracy, physical world enforcement or production latency.
+
 The provisional actor foundation lives in source, separate from the published
 fixed-step, browser and save APIs. Run `npm exec -- vitest run tests/actor-foundation.test.ts`
 to exercise the same actor contracts in two headless worlds, including multiple
