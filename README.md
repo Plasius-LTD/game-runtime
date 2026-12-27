@@ -82,6 +82,13 @@ proof of server authority or entitlement.
 
 ## Portable actor fixtures
 
+The unpublished actor entry is undergoing its control/knowledge contract review
+under [ADR0015](docs/adrs/adr-0015-supported-actor-control-owner.md) and
+[TDR0006](docs/tdrs/tdr-0006-supported-actor-entry-qualification.md). The supported
+candidate will use the existing Control owner and FIFO, with optional pure
+knowledge and plan modules. No actor release, live host adoption or flag
+activation is implied by this design review.
+
 The provisional actor foundation lives in source, separate from the published
 fixed-step, browser and save APIs. Run `npm exec -- vitest run tests/actor-foundation.test.ts`
 to exercise the same actor contracts in two headless worlds, including multiple

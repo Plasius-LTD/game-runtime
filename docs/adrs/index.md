@@ -13,3 +13,4 @@
 
 - [ADR 0010: Persistent actor checkpoints](adr-0010-persistent-actor-checkpoints.md).
 - [ADR0011: Actor control, consent and effect replay](adr-0011-actor-control-and-effect-replay.md)
+- [ADR0015: One supported actor Control owner](adr-0015-supported-actor-control-owner.md)

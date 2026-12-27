@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Review the unpublished actor export as one Control owner with separate pure
+  knowledge/plan entries and packed shared-validator qualification; preserve
+  existing stable APIs and keep host/model rollout gates closed (#40).
+
 - Add a qualified actors subpath with bounded persistent snapshots, trusted
   identity restore, newer authority/focus fencing and head-only settlement.
   Require current revisions for durable commands; keep world effects and ports
