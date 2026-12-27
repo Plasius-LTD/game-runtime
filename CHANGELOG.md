@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 - Add one Control owner through the actors entry, with explicit authorised
   restore/resume, consent, ordered work, private continuity and callback-free
   replay. Add optional pure knowledge/plan entries, preserving stable APIs and
@@ -119,9 +121,10 @@
 - Establish schema-template legal, privacy, dual-module packaging, coverage and
   governed CI/CD controls. Public arcade launch remains independently gated.
 
-[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.4.0...HEAD
 [0.1.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.0
 [0.1.1]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.1
 [0.2.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.2.0
 [0.2.1]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.2.1
 [0.3.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.3.0
+[0.4.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.4.0
