@@ -82,6 +82,13 @@ proof of server authority or entitlement.
 
 ## Portable actor fixtures
 
+Typed action-plan intake is being qualified privately under
+[ADR0014](docs/adrs/adr-0014-typed-plans-and-ordered-control-admission.md) and
+[TDR0005](docs/tdrs/tdr-0005-typed-plan-qualification.md). It reuses shared spatial
+contracts and the existing Control queue. No actor export or live action route is
+enabled; final world authority and independent semantic/deadline evidence remain
+required.
+
 The provisional actor foundation lives in source, separate from the published
 fixed-step, browser and save APIs. Run `npm exec -- vitest run tests/actor-foundation.test.ts`
 to exercise the same actor contracts in two headless worlds, including multiple

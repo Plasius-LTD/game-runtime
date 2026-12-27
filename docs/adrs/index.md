@@ -15,3 +15,4 @@
 
 - [ADR0012: Actor memory, private origin and replayed recall](adr-0012-actor-memory-and-private-recall.md)
 - [ADR0013: Canonical concepts and separate behaviour evidence](adr-0013-actor-concepts-and-behaviour.md)
+- [ADR0014: Typed plans and ordered Control admission](adr-0014-typed-plans-and-ordered-control-admission.md)

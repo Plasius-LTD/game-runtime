@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Design source-private typed plan bindings and atomic ordered Control admission
+  using released adaptive-intent contracts; retain existing APIs and keep actual
+  host, delegation, semantic and deadline qualification as release gates (#42).
+
 - Restore equivalent actor JSON after canonical storage reorders object keys;
   preserve array order and strict declared topology, and reject active
   serialization hooks before they execute at the checkpoint boundary (#35).
