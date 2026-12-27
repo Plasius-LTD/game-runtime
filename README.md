@@ -524,7 +524,7 @@ accuracy gates are unchanged. Neutral world fixtures cover conflicting writers,
 failed writes, lost acknowledgements, shared resources and replay. They are not
 production storage, live model or gameplay load qualification.
 
-The source-only control snapshot/record draft is now `1.2.0`: each operation
+The Control snapshot/record format is `1.2.0`: each operation
 retains its original `issuedAt` on the accepted logical clock. Receipts must
 fall between original issue and accepted receipt time. Retries keep that first
 issue bound so genuine late outcomes remain reconcilable. Input and foundation
@@ -555,8 +555,9 @@ before comparison; serialization hooks and accessors are rejected rather than ru
 Task37 provides bounded private recall/belief pages through the knowledge entry,
 as specified in
 [ADR0012](docs/adrs/adr-0012-actor-memory-and-private-recall.md), following the
-deployed, verified-off knowledge control. This is provisional source qualification,
-not a supported package export or a live memory service. Raw source storage stays
+deployed, verified-off knowledge control. Its pure helpers are exposed by the
+optional knowledge entry after the ADR0015 review; live memory service and host
+qualification remain separate. Raw source storage stays
 in shared storage/RAG contracts; memory links to canonical Task38 concepts rather
 than duplicating understanding, behaviour or mastery.
 

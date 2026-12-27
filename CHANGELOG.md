@@ -10,6 +10,9 @@
 - Use released Schema1.5.9 for the actual packed plan validator, retaining the
   requirements-first invalid action-node regression and strict ESM/CJS/browser/
   declaration consumers without downstream AI/Node/UI dependencies (#40).
+- Inline optional plan declaration types and qualify every optional entry in
+  strict installed ESM/CJS consumers, preventing a missing development-only AI
+  dependency from breaking downstream TypeScript builds (#40).
 
 - Qualify source-private typed plan bindings and atomic ordered Control batches
   using shared adaptive-intent contracts. Preserve exact spatial values, A/B/A

@@ -1,6 +1,6 @@
 # ADR 0009: Portable actor fixture boundary
 
-- Status: Proposed for the first fixture implementation
+- Status: First source fixture implemented; supported entry superseded by ADR0015
 - Task: [game-runtime #35](https://github.com/Plasius-LTD/game-runtime/issues/35)
 
 ## Decision
@@ -37,7 +37,7 @@ array order, exact field sets and values. A storage integrity check is separate
 from actor ownership and lifecycle permission. Unsupported or altered topology
 still fails, and serialization hooks/accessors must never execute during restore.
 
-The source entry point is provisional. The stable npm surface, persistence
+At this first fixture stage the source entry point was provisional. The stable npm surface, persistence
 format and application dependencies remain unchanged. Downstream hosts can
 qualify a pinned fixture revision before any supported export is added.
 Provider handover, durable dispatch, retries after dequeue, and world effect
@@ -53,4 +53,4 @@ decision deadline. Hosts still validate current authority before world effects.
 
 This implements the first slice of the [approved site architecture](https://github.com/Plasius-LTD/plasius-ltd-site/pull/2601).
 
-The source-private checkpoint harness from Task40 is included for boundary qualification before any `actors` package export. `restorePersistentActor` validates untrusted complete snapshots; its low-level foundation seed is trusted internal state. Exercise exhausted revisions/focus, malformed snapshots, non-player restore, pending receipt retention and overlapping/pre-dispatch cancellation. Stable publication still waits for Task40 downstream qualification.
+The source-private checkpoint harness from Task40 was included for boundary qualification before any `actors` package export. Its first thin facade is superseded by [ADR0015](adr-0015-supported-actor-control-owner.md): the supported candidate restores the complete canonical Control snapshot and requires explicit authorised resume. The low-level foundation seed remains trusted internal state. Exhausted revisions/focus, malformed snapshots, non-player restore, pending receipt retention and overlapping/pre-dispatch cancellation remain regression requirements. Stable publication still waits for Task40 downstream qualification.

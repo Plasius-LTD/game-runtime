@@ -39,6 +39,9 @@ it("emits both formats and self-contained declarations without changing external
     for (const extension of ["d.ts", "d.cts"]) {
       expect(readFileSync(join(output, `saves.${extension}`), "utf8")).toBe("export declare const value: unknown;\n");
     }
+    await buildEntry("actors/plans", { outDir: output }, { compile, declarations });
+    expect(declarations).toHaveBeenLastCalledWith([{ filePath: "src/actors/plans.ts", output: { exportReferencedTypes: false }, libraries: { inlinedLibraries: ["@plasius/ai"] } }], { preferredConfigPath: "tsconfig.json" });
+    for (const extension of ["d.ts", "d.cts"]) expect(readFileSync(join(output, "actors", `plans.${extension}`), "utf8")).toBe("export declare const value: unknown;\n");
   } finally { rmSync(output, { recursive: true, force: true }); }
 });
 

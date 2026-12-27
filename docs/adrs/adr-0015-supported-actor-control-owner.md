@@ -61,6 +61,13 @@ incorrect packed consumer. Keep a requirements-first invalid-node regression in
 the actual installed tarball tests. Never copy the validator or alias the old
 dependency around the qualification.
 
+Strict installed `.mts` and `.cts` consumers must import every optional entry,
+with no ambient types and `skipLibCheck: false`. Importing only the core entry
+missed a plan declaration that still referred to development-only AI types.
+Configure the existing declaration generator to inline that entry's referenced
+AI types, matching the pure JavaScript bundle. Do not add a runtime dependency
+or use declaration text rewriting to hide the missing type graph.
+
 That installed-package regression fails before the dependency update: an action
 node with its action reference removed is incorrectly accepted under the old
 external Schema. The same source tests with AI's nested Schema had not exposed
