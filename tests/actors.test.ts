@@ -89,7 +89,11 @@ describe("persistent actor boundary", () => {
   });
   it("rejects incomplete, oversized and foreign snapshots without replacing a good baseline", () => {
     const actor = create();accept(actor, "first", command());const raw = actor.snapshot();
-    const cases = [null, [], { ...raw, version: "2.0.0" }, { ...raw, extra: true }, { ...raw, actor: { ...raw.actor, actorId: "other" } }, { ...raw, actor: { ...raw.actor, worldId: "other" } }, { ...raw, actor: { ...raw.actor, continuityRef: "other" } }, { ...raw, actor: { ...raw.actor, rulesVersion: "other" } }, { ...raw, extra: "x".repeat(300000) }];
+    const cases = [null, [], { ...raw, version: "2.0.0" }, { ...raw, extra: true }, { ...raw, actor: { ...raw.actor, actorId: "other" } }, { ...raw, actor: { ...raw.actor, worldId: "other" } }, { ...raw, actor: { ...raw.actor, continuityRef: "other" } }, { ...raw, actor: { ...raw.actor, rulesVersion: "other" } }, { ...raw, extra: "x".repeat(300000) },
+      { ...raw, actor: { ...raw.actor, revision: -1 } }, { ...raw, actor: { ...raw.actor, focusEpoch: NaN } },
+      { ...raw, actor: { ...raw.actor, seenCommandIds: Array(17).fill("repeat") } },
+      { ...raw, actor: { ...raw.actor, pending: [...raw.actor.pending, ...raw.actor.pending] } },
+      { ...raw, actor: { ...raw.actor, adapters: {} } }, { ...raw, adapters: {} }];
     for (const invalid of cases) expect(() => restorePersistentActor(options(), invalid)).toThrow("invalid-actor-snapshot");
     const restored = restorePersistentActor(options(), raw);
     expect(restored.apply(packet(restored, "unverified-resume", { kind: "resume" })).status).toBe("unauthorized");
@@ -99,7 +103,7 @@ describe("persistent actor boundary", () => {
     const actor = create();accept(actor, "first", command());const original = actor.snapshot();
     const variants: ((state: typeof original) => void)[] = [
       s => { s.actor.contexts = [] as never; }, s => { s.actor.authority = null as never; },
-      s => { s.actor.focusEpoch = -1 as never; }, s => { s.actor.focusEpoch = Number.MAX_SAFE_INTEGER as never; },
+      s => { s.actor.focusEpoch = -1 as never; }, s => { s.actor.focusEpoch = 0 as never; }, s => { s.actor.focusEpoch = Number.MAX_SAFE_INTEGER as never; },
       s => { s.actor.focus = { embodimentId: "foreign", contextId: "reach" } as never; },
       s => { s.actor.seenCommandIds = [""] as never; }, s => { s.actor.seenCommandIds = [] as never; },
       s => { s.actor.pending[0]!.command = { ...s.actor.pending[0]!.command, type: "foreign" } as never; },
