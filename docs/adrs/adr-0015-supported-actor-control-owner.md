@@ -1,6 +1,7 @@
 # ADR0015: One supported actor Control owner
 
-Status: Proposed for Task40 / Story site2656 / Feature2603 / Epic2602.
+Status: Implemented candidate for Task40 / Story site2656 / Feature2603 / Epic2602;
+full qualification/release pending.
 This completes the deferred entry-contract review after the control, knowledge
 and typed-plan source slices. Inherit `harmony.actor.runtime.enabled`; runtime,
 services, knowledge and world-continuity remain disabled/default-disabled/0%.
@@ -59,6 +60,11 @@ plans; otherwise a source bundle with a nested correct Schema could mask an
 incorrect packed consumer. Keep a requirements-first invalid-node regression in
 the actual installed tarball tests. Never copy the validator or alias the old
 dependency around the qualification.
+
+That installed-package regression fails before the dependency update: an action
+node with its action reference removed is incorrectly accepted under the old
+external Schema. The same source tests with AI's nested Schema had not exposed
+the packed graph. Retain the failure and use the existing upstream fix.
 
 ## Authority and release boundaries
 

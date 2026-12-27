@@ -2,14 +2,14 @@
 
 ## [Unreleased]
 
-- Review the unpublished actor export as one Control owner with separate pure
-  knowledge/plan entries and packed shared-validator qualification; preserve
-  existing stable APIs and keep host/model rollout gates closed (#40).
+- Add one Control owner through the actors entry, with explicit authorised
+  restore/resume, consent, ordered work, private continuity and callback-free
+  replay. Add optional pure knowledge/plan entries, preserving stable APIs and
+  keeping live host/model rollout gates closed (#40).
 
-- Add a qualified actors subpath with bounded persistent snapshots, trusted
-  identity restore, newer authority/focus fencing and head-only settlement.
-  Require current revisions for durable commands; keep world effects and ports
-  outside snapshots. Patch existing glob/minimatch development overrides.
+- Use released Schema1.5.9 for the actual packed plan validator, retaining the
+  requirements-first invalid action-node regression and strict ESM/CJS/browser/
+  declaration consumers without downstream AI/Node/UI dependencies (#40).
 
 - Qualify source-private typed plan bindings and atomic ordered Control batches
   using shared adaptive-intent contracts. Preserve exact spatial values, A/B/A

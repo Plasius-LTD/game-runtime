@@ -82,19 +82,18 @@ proof of server authority or entitlement.
 
 ## Portable actor fixtures
 
-The unpublished actor entry is undergoing its control/knowledge contract review
-under [ADR0015](docs/adrs/adr-0015-supported-actor-control-owner.md) and
-[TDR0006](docs/tdrs/tdr-0006-supported-actor-entry-qualification.md). The supported
-candidate will use the existing Control owner and FIFO, with optional pure
-knowledge and plan modules. No actor release, live host adoption or flag
-activation is implied by this design review.
+The actor entry uses the existing Control owner and FIFO, following the review
+in [ADR0015](docs/adrs/adr-0015-supported-actor-control-owner.md) and
+[TDR0006](docs/tdrs/tdr-0006-supported-actor-entry-qualification.md). Optional pure
+knowledge and plan modules share its continuity references.
+Application host/model qualification and remotely gated rollout stay separate.
 
 Typed action-plan intake is being qualified privately under
 [ADR0014](docs/adrs/adr-0014-typed-plans-and-ordered-control-admission.md) and
 [TDR0005](docs/tdrs/tdr-0005-typed-plan-qualification.md). It reuses shared spatial
-contracts and the existing Control queue. No actor export or live action route is
-enabled; final world authority and independent semantic/deadline evidence remain
-required.
+contracts and the existing Control queue. The pure plan entry grants no live
+action route; final world authority and
+independent semantic/deadline evidence remain required.
 
 The source adapter retains immutable shared typed plans and prepares an ordered
 Control input. A direct batch appends all occurrences to the existing FIFO or
@@ -110,14 +109,14 @@ Cross-character delegation trees reject as a whole until their consenting,
 recoverable host protocol is qualified. Source fixtures do not establish model
 accuracy, physical world enforcement or production latency.
 
-The provisional actor foundation lives in source, separate from the published
-fixed-step, browser and save APIs. Run `npm exec -- vitest run tests/actor-foundation.test.ts`
+The internal actor foundation backs the Control owner; fixed-step, browser and
+save APIs remain compatible. Run `npm exec -- vitest run tests/actor-foundation.test.ts`
 to exercise the same actor contracts in two headless worlds, including multiple
 embodiments, one player focus, input validation, and optional service failure.
 
 The fixture checks admission only. The host owns authorization and lifecycle
 inputs. A queued command does not run a world effect. Review the contracts
-against pinned downstream fixtures before adding a stable package export.
+against pinned downstream fixtures before enabling a live game host.
 See [ADR 0009](docs/adrs/adr-0009-portable-actor-fixture-boundary.md) and
 [Task #35](https://github.com/Plasius-LTD/game-runtime/issues/35).
 
@@ -424,34 +423,51 @@ unchanged.
 
 ## Persistent actor boundary
 
-The unpublished `@plasius/game-runtime/actors` candidate provides `createPersistentActor`,
-`restorePersistentActor` and separately attachable `createActorPorts`. The
-authenticated host supplies actor/world/continuity identity and bindings. Every
-persistent command requires the current revision from `actor.view()`. Admission
-stages an intent, then `settle(sequence, expectedRevision, "committed" |
-"cancelled")` retires only the queue head. Committed settlement rechecks authority
-and focus; cancellation can retire stale work. No method executes world effects.
+`@plasius/game-runtime/actors` provides one Control owner through
+`createPersistentActor`, `restorePersistentActor` and `replayPersistentActor`.
+Use the existing Control options and trusted `authorize` port; the public object
+exposes only `apply`, `view` and `snapshot`. It owns one identity, FIFO, consent
+history, goal state, outcome cache and private continuity map. Raw hydration,
+foundation settlement and lifecycle transfer are internal.
 
-Persist `actor.snapshot()` atomically with the host world checkpoint. Restore
-using matching trusted options and a strictly newer authority epoch. Restore
-advances revision and focus fencing for every provider kind, retains pending work for explicit
-revalidation/cancellation, and never dispatches it. Receipt storage is bounded;
-old packet revisions remain rejected after receipts expire. Ports and world or
-account facts are excluded from snapshots and the minimal routing view. This
-qualifies the source-only foundation from PR39; it does not implement provider
-handover, offline world effects or enable Harmony rollout. See ADR0010.
+`apply` accepts versioned Control inputs and returns a local transition result.
+The host authenticates the source and commits accepted actor/world/journal/outbox
+changes with its native concurrency guards before dispatching any effect. Restore
+validates retained state and stages it unchanged. Explicit authorised `resume`
+fences older work before any new execution; it neither grants consent nor runs
+the pending queue. Actual outcomes reconcile through operation receipts. Replay
+uses retained accepted records without live services, policy or clock reads.
+
+Snapshots contain private persistence references and are not model prompts.
+The routing view excludes them. Optional service implementations remain outside
+persisted state. Old unpublished thin-facade checkpoints need authoritative
+history for any explicit migration; they are never silently reset or upgraded.
+Existing supported runtime/browser/save entries remain compatible. See
+[ADR0015](docs/adrs/adr-0015-supported-actor-control-owner.md).
+
+Import `@plasius/game-runtime/actors/knowledge` for the existing pure memory,
+concept and behaviour page helpers, and `@plasius/game-runtime/actors/plans` for
+typed plan preparation. The host stores entire source journals, publishes exact
+immutable roots through Control, and applies current character knowledge,
+privacy and recall/detail policy when packing cognitive context. Retained raw
+history and ranked memory candidates are not automatic conscious recall.
+Plans retain exact typed values and occurrence identities; current native world
+authority is still required. These optional entries add no provider/React/AI
+runtime or declaration dependency. The packed validator uses Schema1.5.9.
 
 Optional actor service ports accept configurable `timeoutMs` and `maxActive` budgets. Calls pass an abort signal to the adapter and return safe unavailable reasons for cancellation, replacement, timeout, failure or capacity. An uncooperative timed-out invocation retains its slot until it settles. Service budgets do not replace complete action-admission deadlines or authorize world effects.
 
-Source-private actor checkpoint fixtures exercise malformed restore, exhausted counters and preservation of pending receipts. They are qualification harnesses; no `actors` package subpath is published by this foundation change.
+Actor checkpoint fixtures exercise malformed restore, exhausted counters and
+preservation of pending receipts. Package qualification does not enable any
+application service or establish production host/model qualification.
 
 ## Provisional actor control qualification
 
 Task [#36](https://github.com/Plasius-LTD/game-runtime/issues/36) exercises
 source-private authority, consent, ordered work and replay under
 [ADR0011](docs/adrs/adr-0011-actor-control-and-effect-replay.md). These contracts
-remain outside package exports until the knowledge and host fixtures review
-them. Existing supported imports remain unchanged.
+are exposed through the single owner after the entry review in ADR0015. Existing
+root/browser/save imports remain unchanged; game host rollout stays separate.
 
 The controller reuses the foundation actor and FIFO. Player/NPC/script providers
 share admission; independent authority, focus, task, consent and revision fences
@@ -521,7 +537,8 @@ schema/policy versions and source generation/cursor without changing FIFO or
 granting a service access to the root. Same-generation revisions advance and
 cursors cannot regress. Explicit older-draft migration preserves all existing
 references; absence of a legacy reference map permits only an empty map.
-No supported actor entry or live checkpoint format has been released yet.
+The actors entry retains Control1.2 snapshot/record and input1.0/1.1 versions.
+Library formats do not supply production world authority or enable host routes.
 
 Provisional control migrations also preserve completed operation outcomes,
 source/chooser provenance, closed goals and archive references. A valid new
@@ -535,7 +552,8 @@ before comparison; serialization hooks and accessors are rejected rather than ru
 
 ## Provisional actor memory qualification
 
-Task37 adds source-private bounded recall/belief pages under
+Task37 provides bounded private recall/belief pages through the knowledge entry,
+as specified in
 [ADR0012](docs/adrs/adr-0012-actor-memory-and-private-recall.md), following the
 deployed, verified-off knowledge control. This is provisional source qualification,
 not a supported package export or a live memory service. Raw source storage stays
@@ -576,10 +594,11 @@ confidence, complete250ms deadline and existing accuracy checks are unchanged.
 
 ## Provisional concepts and behaviour
 
-Task38 implements source-private concept and behaviour pages under
+Task38 provides pure concept and behaviour pages through the knowledge entry,
+as specified in
 [ADR0013](docs/adrs/adr-0013-actor-concepts-and-behaviour.md), following the
-qualified memory/control main. No supported actor export or learning service is
-enabled by these reducers.
+qualified memory/control implementation. The helper entry does not enable a
+learning service or replace game authority.
 
 Each concept has one earned integer value on the configured scale, an immutable
 definition reference and sourced accepted outcomes. The world owns rates,

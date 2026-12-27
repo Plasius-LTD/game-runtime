@@ -1,34 +1,32 @@
-import { createActorFoundation, createActorPorts } from "./actor-foundation.js";
-import { parseActorCheckpoint } from "./actor-checkpoint.js";
-import type { ActorFoundationOptions, ActorFoundationRestoreState } from "./actor-foundation.js";
+import { createActorControl, restoreActorControl, replayActorControl } from "./actor-control.js";
+import type { ActorControlOptions, ActorControlRecord, ActorControlSnapshot, ActorControlMigrations } from "./actor-control.js";
+export { createActorPorts } from "./actor-foundation.js";
+export { actorResourceOwner } from "./actor-control.js";
+export type { ActorAuthority, ActorTarget, ActorView, ActorPortName } from "./actor-foundation.js";
+export type { ActorControlAction, ActorControlLease, ActorControlInput, ActorControlOperation, ActorControlDecision, ActorControlRecord, ActorControlResult, ActorControlView, ActorContinuityReference, ActorControlMigrations } from "./actor-control.js";
 
-export { createActorPorts };
-export type { ActorAuthority, ActorCommand, ActorTarget, ActorView, ActorAdmission, ActorFocusChange, ActorSettlement, ActorPortName } from "./actor-foundation.js";
-/** Trusted host configuration; persistent callers always require revision fencing. */
-export type PersistentActorOptions = Omit<ActorFoundationOptions, "revisionRequired">;
-/** A durable actor stages and settles commands, without executing world effects. */
+/** Trusted topology/policy and bounded retention for one canonical Control owner. */
+export type PersistentActorOptions = ActorControlOptions;
+/** Trusted host decisions; model/client claims cannot supply these authorizations. */
+export type PersistentActorPorts = NonNullable<Parameters<typeof createActorControl>[1]>;
+/** Local state owner. Its accepted transitions still require the host's durable commit. */
 export type PersistentActor = ReturnType<typeof createPersistentActor>;
-/** Store this private snapshot atomically with the corresponding world checkpoint. */
-export type PersistentActorSnapshot = ReturnType<PersistentActor["snapshot"]>;
+/** Private persistence state, never an automatic cognitive or model projection. */
+export type PersistentActorSnapshot = ActorControlSnapshot;
 
-/** Create a bounded actor with stable host-owned identity and strict revision fencing. */
-export function createPersistentActor(options: PersistentActorOptions) {
-  return exposeActor(createActorFoundation({ ...options, revisionRequired: true }));
+/** Create one actor identity, FIFO, consent history and private continuity root. */
+export function createPersistentActor(options: PersistentActorOptions, ports: PersistentActorPorts = {}) {
+  return exposeActor(createActorControl(options, ports));
 }
-/** Keep internal lifecycle/receipt primitives behind the trusted control boundary. */
-function exposeActor(actor: ReturnType<typeof createActorFoundation>) {
-  return { submit: actor.submit, moveFocus: actor.moveFocus, view: actor.view, snapshot: actor.snapshot, settle: actor.settle };
+function exposeActor(actor: ReturnType<typeof createActorControl>) {
+  return { apply: actor.apply, view: actor.view, snapshot: actor.snapshot };
 }
-function fail(): never { throw new TypeError("invalid-actor-snapshot"); }
-/** Restore only into a trusted matching world and a strictly newer authenticated authority. */
-export function restorePersistentActor(options: PersistentActorOptions, raw: unknown) {
-  try {
-    const snapshot = parseActorCheckpoint({ ...options, revisionRequired: true }, raw);
-    if (options.authority.kind !== snapshot.authority.kind || options.authority.epoch <= snapshot.authority.epoch) fail();
-    const restored: ActorFoundationRestoreState = {
-      revision: snapshot.revision + 1, focusEpoch: snapshot.focusEpoch + 1,
-      focus: snapshot.focus && { ...snapshot.focus }, pending: snapshot.pending, seenCommandIds: snapshot.seenCommandIds,
-    };
-    return exposeActor(createActorFoundation({ ...options, revisionRequired: true }, restored));
-  } catch { return fail(); }
+/** Stage matching retained state. New work requires explicit authorised resume. */
+export function restorePersistentActor(options: PersistentActorOptions, raw: unknown, ports: PersistentActorPorts = {}, migrations: ActorControlMigrations = {}) {
+  try { return exposeActor(restoreActorControl(options, raw, ports, migrations)); }
+  catch { throw new TypeError("invalid-actor-snapshot"); }
+}
+/** Reproduce one bounded retained page without live authority, effects or service calls. */
+export function replayPersistentActor(options: PersistentActorOptions, records: readonly ActorControlRecord[], baseline?: PersistentActorSnapshot): PersistentActorSnapshot {
+  return replayActorControl(options, records, baseline);
 }

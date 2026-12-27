@@ -35,6 +35,16 @@
       "types": "./dist/actors.d.ts",
       "import": "./dist/actors.js",
       "require": "./dist/actors.cjs"
+    },
+    "./actors/knowledge": {
+      "types": "./dist/actors/knowledge.d.ts",
+      "import": "./dist/actors/knowledge.js",
+      "require": "./dist/actors/knowledge.cjs"
+    },
+    "./actors/plans": {
+      "types": "./dist/actors/plans.d.ts",
+      "import": "./dist/actors/plans.js",
+      "require": "./dist/actors/plans.cjs"
     }
   },
   "scripts": {
@@ -113,6 +123,6 @@
     "node": ">=24"
   },
   "dependencies": {
-    "@plasius/schema": "1.4.9"
+    "@plasius/schema": "1.5.9"
   }
 }
