@@ -258,6 +258,18 @@ describe("shared typed plan preparation", () => {
     expect(f.control.snapshot().actor.pending).toEqual([]);
   });
 
+  it("rejects an unrepresentable canonical identifier without truncating it or admitting another intent", () => {
+    const f = fixture(), node = f.binding.plan.nodes[0]!;
+    if (node.kind !== "action") throw Error("fixture action missing");
+    const longId = "i".repeat(129);
+    f.binding.plan = { ...f.binding.plan, nodes: [{ ...node, intent: { intentId: longId, revision: "1" } }, ...f.binding.plan.nodes.slice(1)] };
+    f.context.definitions = [...f.context.definitions, { ...f.context.definitions[0]!, intentId: longId }];
+    expect(parseActorPlanBinding(f.binding).plan).toEqual(f.binding.plan);
+    expect(prepareActorPlanBinding(f.binding, f.context).status).toBe("invalid-binding");
+    expect(f.control.snapshot().actor.pending).toEqual([]);
+    expect(f.binding.plan.nodes[0]).toEqual({ ...node, intent: { intentId: longId, revision: "1" } });
+  });
+
   it("bundles only pure shared helpers for isolated browser-compatible ESM and CJS", async () => {
     const f = fixture(), directory = mkdtempSync(join(tmpdir(), "actor-plan-portable-"));
     try { for (const format of ["esm", "cjs"] as const) {

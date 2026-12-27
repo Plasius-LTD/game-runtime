@@ -40,6 +40,13 @@ credential-free process with a12s process deadline, and qualify ESM/CJS together
 in one strict graph. Runtime/game code remains covered normally. This is not a
 change to confidence, the original250ms action deadline or accuracy gates.
 
+The external patch report also identified three missing/partial changed lines,
+despite high total line coverage. Add explicit requirements-derived cases for
+a current batch from another chooser, new work after consent withdrawal while
+retaining earlier FIFO entries, and a canonical identifier that cannot fit the
+existing Control bound. Reject the latter without truncation or substitution.
+Keep the external97.11% target and every existing coverage gate unchanged.
+
 Operational limits are explicit structural bounds, not measured population or
 catalogue capacity. Keep complete source history in the host journal and immutable
 blob artifacts. Bounded Control caches cannot authorize old identity reuse or

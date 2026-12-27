@@ -9,8 +9,10 @@ const settings = (worldId = "island", queueLimit = 8) => ({
   policyVersion: "fixture-v1", completionProviderId: "completion",
 });
 function approval(input: ActorControlInput, view: ActorControlView): ActorControlDecision {
-  const source = ["resume", "receipt", "takeover"].includes(input.operation.kind) ? "world" : view.providerKind;
-  return { allowed: true, actorId: input.actorId, worldId: input.worldId, requestId: input.id, policyVersion: "fixture-v1", providerId: source === "world" ? "world" : view.providerId, source, origin: source === "player" ? "direct-player" : source, decisionProviderId: source === "world" ? "world" : view.providerId, reference: "authority-" + input.id };
+  const human = ["grant", "revoke", "return-player"].includes(input.operation.kind);
+  const source = ["resume", "receipt", "takeover"].includes(input.operation.kind) ? "world" : human ? "player" : view.providerKind;
+  const providerId = source === "world" ? "world" : human ? "player" : view.providerId;
+  return { allowed: true, actorId: input.actorId, worldId: input.worldId, requestId: input.id, policyVersion: "fixture-v1", providerId, source, origin: source === "player" ? "direct-player" : source, decisionProviderId: providerId, reference: "authority-" + input.id };
 }
 type Control = ReturnType<typeof createActorControl>;
 const batch = (suffix = "") => ({ kind: "commands" as const, actions: ["inspect", "walk", "inspect"].map((intent, index) => ({ id: `occurrence${suffix}-${index}`, intent, target: body, phases: ["perform"], targetRef: `typed${suffix}-${index}` })) });
@@ -118,5 +120,22 @@ describe("one ordered atomic Control batch", () => {
       expect(control.apply(packet(control, "invalid-size", { kind: "commands", actions })).status).toBe("invalid-input");
       expect(control.snapshot()).toEqual(before);
     }
+  });
+
+  it("denies an apparently current batch from the wrong chooser or after consent withdrawal", () => {
+    const foreign = createActorControl(settings(), { authorize: (input, view) => ({ ...approval(input, view), providerId: "another-player" }) });
+    const original = foreign.snapshot();
+    expect(foreign.apply(packet(foreign, "foreign-chooser", batch())).status).toBe("unauthorized");
+    expect(foreign.snapshot()).toEqual(original);
+
+    const control = createActorControl(settings(), { authorize: approval });
+    accept(control, packet(control, "grant", { kind: "grant", grantId: "standing-consent", providerId: "clone", scopeRefs: ["movement"], takeover: true }, "1.0.0"));
+    accept(control, packet(control, "earlier-authorised-work", batch()));
+    accept(control, packet(control, "withdraw", { kind: "revoke", grantId: "standing-consent" }, "1.0.0"));
+    const before = control.snapshot();
+    expect(before.mode).toBe("suspended");
+    expect(control.apply(packet(control, "current-but-no-rights", batch("new"))).status).toBe("unauthorized");
+    expect(control.snapshot()).toEqual(before);
+    expect(before.actor.pending).toHaveLength(3);
   });
 });
