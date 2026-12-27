@@ -6,9 +6,7 @@ import type { ActorPlanBinding, ActorPlanPreparationContext } from "../src/actor
 import type { ActorControlDecision, ActorControlInput, ActorControlView } from "../src/actor-control.js";
 import { canonicalActorData } from "../src/actor-data.js";
 import { build } from "esbuild";
-import { generateDtsBundle } from "dts-bundle-generator";
-import ts from "typescript";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -283,20 +281,8 @@ describe("shared typed plan preparation", () => {
   });
 
   it("qualifies standalone private declarations without a downstream AI, Node or UI dependency", () => {
-    const [declarations] = generateDtsBundle([{ filePath: "src/actor-plans.ts", libraries: { inlinedLibraries: ["@plasius/ai"] }, output: { exportReferencedTypes: false } }], { preferredConfigPath: "tsconfig.json" });
-    expect(declarations).not.toMatch(/from\s+["']@plasius\/ai/);
-    for (const [extension, targetExtension] of [["mts", "d.ts"], ["cts", "d.cts"]]) {
-      const consumer = resolve(`tests/.actor-plan-consumer.${extension}`), target = resolve(`tests/.actor-plan.generated.${targetExtension}`);
-      const source = `import type{ActorPlanBinding}from'./.actor-plan.generated.${extension === "cts" ? "cjs" : "js"}';declare const binding:ActorPlanBinding;const world:string=binding.worldId;void world;`;
-      const options: ts.CompilerOptions = { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext, strict: true, noEmit: true, types: [], skipLibCheck: false, lib: ["lib.es2022.d.ts", "lib.dom.d.ts"] };
-      const host = ts.createCompilerHost(options), read = host.readFile, exists = host.fileExists, getSource = host.getSourceFile;
-      const virtual = new Map([[consumer, source], [target, declarations!]]);
-      host.readFile = path => virtual.get(path) ?? read(path);
-      host.fileExists = path => virtual.has(path) || exists(path);
-      host.getSourceFile = (path, version, onError, create) => virtual.has(path) ? ts.createSourceFile(path, virtual.get(path)!, version, true) : getSource(path, version, onError, create);
-      const program = ts.createProgram([consumer], options, host);
-      expect(ts.getPreEmitDiagnostics(program).map(item => ts.flattenDiagnosticMessageText(item.messageText, "\n"))).toEqual([]);
-      expect(program.getSourceFiles().map(item => item.fileName).filter(path => /node_modules\/(?:@types\/(?:react|node)|@plasius\/ai)\//.test(path))).toEqual([]);
-    }
+    const child = spawnSync(process.execPath, ["tests/fixtures/actor-plan-declarations.mjs"], { encoding: "utf8", env: {}, timeout: 12000 });
+    expect(child.status, child.stderr || child.error?.message).toBe(0);
+    expect(JSON.parse(child.stdout)).toEqual({ formats: ["esm", "cjs"], diagnostics: 0, externalSources: 0 });
   }, 15000);
 });

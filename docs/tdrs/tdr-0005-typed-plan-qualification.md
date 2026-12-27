@@ -32,6 +32,14 @@ the Task's qualified-host or released-contract prerequisites for live use.
    Fold this qualified source into the actor-entry candidate before supported
    publication through approved main CD; verify its actual consuming host.
 
+The first exact-head Linux CI run exposed a build-fixture cost: inline
+declaration generation and two separate strict compiler graphs took30.97s under
+runtime coverage profiling, exceeding the fixture's15s limit. Keep that limit
+and every strict consumer assertion. Run the build-time compiler in a fresh
+credential-free process with a12s process deadline, and qualify ESM/CJS together
+in one strict graph. Runtime/game code remains covered normally. This is not a
+change to confidence, the original250ms action deadline or accuracy gates.
+
 Operational limits are explicit structural bounds, not measured population or
 catalogue capacity. Keep complete source history in the host journal and immutable
 blob artifacts. Bounded Control caches cannot authorize old identity reuse or
