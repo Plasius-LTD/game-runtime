@@ -98,3 +98,40 @@ describe("host-admitted local navigation",()=>{
     expect(selectLocalNavigation(unknownStart).status).toBe("unknown");
   });
 });
+
+describe("bounded navigation data edge cases",()=>{
+  it("rejects hostile plain-data format and engineering caps before traversal",()=>{
+    const r=request();
+    const cycle:Record<string,unknown>={};cycle.self=cycle;
+    const deep=()=>{let node:unknown={};for(let i=0;i<14;i++)node={a:node};return node;};
+    const strangeArray:unknown[]=Object.setPrototypeOf([],null) as unknown[];
+    const symbol=Symbol("unexpected"),symbolObject={a:1,[symbol]:2};
+    // A bounded-depth shared tree is small in memory but expands beyond the
+    // preflight visit cap when detached as plain JSON.
+    let tree:unknown={};
+    for(let i=0;i<7;i++)tree=Object.fromEntries(Array.from("abcdefghijklm",k=>[k,tree]));
+    for(const value of [cycle,deep(),Object.create({}),strangeArray,symbolObject,new Array(3),undefined]){
+      expect(selectLocalNavigation({...r,extra:value}).status).toBe("invalid");
+    }
+    for(const value of [Array(3000).fill("x".repeat(512)), tree, Array(16385).fill(null),Object.fromEntries(Array.from({length:33},(_,i)=>["p"+i,0]))]){
+      expect(selectLocalNavigation({...r,extra:value}).status).toBe("deferred");
+    }
+    expect(selectLocalNavigation({...r,["x".repeat(513)]:0}).status).toBe("deferred");
+    const nullPrototype=Object.assign(Object.create(null) as LocalNavigationRequest,request());
+    expect(selectLocalNavigation(nullPrototype)).toEqual(selectLocalNavigation(request()));
+  });
+  it("rejects impossible physical coordinates and invalid blocked/unknown support claims; propagates unavailable current route",()=>{
+    const far=request();far.snapshot.originMm.x=1_000_000_000;
+    expect(selectLocalNavigation(far).status).toBe("invalid");
+    const blocked=request();block(blocked,2,1);
+    blocked.snapshot.cells.find(c=>c.x===2&&c.z===1)!.heightMm=380;
+    expect(selectLocalNavigation(blocked).status).toBe("invalid");
+    const unknown=request();block(unknown,2,1);
+    unknown.snapshot.cells.find(c=>c.x===2&&c.z===1)!.status="unknown";
+    expect(selectLocalNavigation(unknown).status).toBe("invalid");
+    const current=request(),prior=select(current);current.enabled=false;
+    expect(revalidateLocalNavigation(current,prior).status).toBe("disabled");
+    current.enabled=true;current.snapshot.edges=[];
+    expect(revalidateLocalNavigation(current,prior).status).toBe("unknown");
+  });
+});
