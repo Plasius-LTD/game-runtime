@@ -146,3 +146,29 @@ export function prepareActorPlanBinding(raw: unknown, context: ActorPlanPreparat
     return { status: "prepared", binding, input: freeze(input) };
   } catch { return reject("invalid-binding", "invalid-preparation-context"); }
 }
+
+/**
+ * Revalidate a previously prepared proposal against the exact immutable binding
+ * independently authenticated and loaded by the host inside its final transaction.
+ * Matching references or caller-provided digests alone cannot authenticate it.
+ * This produces a fresh provisional input, never authority or a durable receipt.
+ */
+export function revalidatePreparedActorPlan(
+  previousBinding: unknown,
+  previousInput: unknown,
+  authenticatedBinding: unknown,
+  context: ActorPlanPreparationContext,
+): ActorPlanPreparation {
+  if (context.enabled !== true) return { status: "disabled", reasons: ["services-disabled"] };
+  try {
+    const proposed = parseActorPlanBinding(previousBinding);
+    const durable = parseActorPlanBinding(authenticatedBinding);
+    if (!same(proposed, durable)) return { status: "invalid-binding", reasons: ["artifact-mismatch"] };
+    const checked = prepareActorPlanBinding(durable, context);
+    if (checked.status !== "prepared") return checked;
+    if (!same(copyActorData(previousInput), checked.input)) return { status: "invalid-binding", reasons: ["command-mismatch"] };
+    return checked;
+  } catch {
+    return { status: "invalid-binding", reasons: ["invalid-final-proof"] };
+  }
+}
