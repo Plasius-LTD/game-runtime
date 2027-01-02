@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
 - Add bounded deterministic daily native-NPC activity selection and current
   evidence preparation through the actors entry, with stable world-instance
   occurrences, explicit catch-up/serialized-byte bounds, native and authenticated
@@ -135,10 +137,11 @@
 - Establish schema-template legal, privacy, dual-module packaging, coverage and
   governed CI/CD controls. Public arcade launch remains independently gated.
 
-[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/game-runtime/compare/v0.5.0...HEAD
 [0.1.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.0
 [0.1.1]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.1.1
 [0.2.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.2.0
 [0.2.1]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.2.1
 [0.3.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.3.0
 [0.4.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.4.0
+[0.5.0]: https://github.com/Plasius-LTD/game-runtime/releases/tag/v0.5.0
