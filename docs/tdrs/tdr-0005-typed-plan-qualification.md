@@ -20,6 +20,13 @@ the Task's qualified-host or released-contract prerequisites for live use.
    unknown fact, correction/rollback, same transaction delivery versus a new
    repeated command, and a deadline expiring between preparation and commit.
    A synthetic transaction fixture qualifies only its contract, not a database.
+   The exact-artifact revalidation helper compares the authenticated retained
+   binding (all typed values, occurrence order, phases, routing references and
+   lease) to the previous binding and the re-derived input to the previous
+   command batch. Test altered target/routing/lease, forged/reordered command,
+   getter-bearing proof, current control/consent, deadline and disabled paths.
+   Installed ESM and CJS retain the same pure API. This is still not a native
+   transaction, authority proof or cross-character consent protocol.
 6. Compose pinned clean source with the actual private Hearthward world and
    native provider. Bind exact artifacts to actor records; guard every world
    effect producer and retained body generation; reconcile lost acknowledgements.
