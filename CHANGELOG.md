@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Add explicit host-confirmed permanent retirement input1.2.0 and a durable retired-NPC Control marker; preserve prior actor identity, continuity and accepted evidence, fence old player authority and refuse unresolved work. Actual atomic roster/host adoption remains separate (#53).
 - Select bounded deterministic local routes over independently admitted loaded
   support, occupancy and directional collision evidence; exact current route
   revalidation remains inert and never grants movement authority (#57).
