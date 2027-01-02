@@ -8,7 +8,7 @@ type ActorSnapshot = ReturnType<Foundation["snapshot"]>;
 type ProviderKind = ActorAuthority["kind"];
 type Source = ProviderKind | "world" | "delegated";
 type Origin = "direct-player" | "approved-proposal" | "npc" | "script" | "delegated-ai" | "world";
-type Mode = "player" | "autonomous" | "temporary-npc" | "full-npc" | "completion-only" | "disconnected" | "suspended";
+type Mode = "player" | "autonomous" | "temporary-npc" | "full-npc" | "completion-only" | "disconnected" | "suspended" | "retired-npc";
 /** A host-validated action definition; proposed phase references never grant world permission. */
 export interface ActorControlAction {
   intent: string;
@@ -35,6 +35,20 @@ export interface ActorContinuityReference {
   policyVersion: string;
   sourceGeneration: number;
   sourceCursor: number;
+}
+/** Exact, independently resolved host retirement evidence. The host must verify
+ * the deliberate player confirmation, current roster revision and new ready
+ * selection before returning this decision and again at its atomic commit. */
+export interface ActorRetirementProof {
+  oldActorId: string;
+  oldWorldId: string;
+  oldPlayerProviderId: string;
+  nextActorId: string;
+  nextWorldId: string;
+  npcProviderId: string;
+  expectedRosterRevision: number;
+  selectionRef: string;
+  confirmationRef: string;
 }
 /** Logical instructions and independently authorised outcomes; contains no world callbacks. */
 export type ActorControlOperation = ({
@@ -88,6 +102,14 @@ export type ActorControlOperation = ({
   target: ActorTarget;
   command?: NamedAction;
 } | {
+  kind: "retire-player";
+  npcProviderId: string;
+  nextActorId: string;
+  nextWorldId: string;
+  expectedRosterRevision: number;
+  selectionRef: string;
+  confirmationRef: string;
+} | {
   kind: "absence-upgrade";
   grantId: string;
   ruleRef: string;
@@ -111,7 +133,7 @@ export type ActorControlOperation = ({
 /** Immutable request identity binds one input to its actor, world and expected revision. */
 export interface ActorControlInput {
   type: "actorControlInput";
-  version: "1.0.0" | "1.1.0";
+  version: "1.0.0" | "1.1.0" | "1.2.0";
   id: string;
   actorId: string;
   worldId: string;
@@ -132,6 +154,8 @@ export interface ActorControlDecision {
   source: Source;
   origin: Origin;
   reference: string;
+  /** Required only for retirement; a self-asserted request reference is insufficient. */
+  retirementProof?: ActorRetirementProof;
 }
 /** Retain this accepted input/decision in the authenticated host journal for replay. */
 export interface ActorControlRecord {
@@ -221,6 +245,8 @@ export interface ActorControlSnapshot {
   at: number;
   mode: Mode;
   playerAssociated: boolean;
+  /** Present only in retired-npc checkpoints, not exposed in the routing view. */
+  retirement?: ActorRetirementProof;
   consentEpoch: number;
   taskGeneration: number;
   consent: {
@@ -326,6 +352,8 @@ function operation(v: unknown): v is ActorControlOperation {
     case "revoke": return exact(v, ["kind", "grantId"]) && id(v.grantId);
     case "takeover": return exact(v, ["kind", "providerId"]) && id(v.providerId);
     case "return-player": return exact(v, ["kind", "providerId", "target"], ["command"]) && id(v.providerId) && target(v.target) && (v.command === undefined || action(v.command, true) && v.command.phases.length > 0);
+    case "retire-player": return exact(v, ["kind", "npcProviderId", "nextActorId", "nextWorldId", "expectedRosterRevision", "selectionRef", "confirmationRef"])
+      && [v.npcProviderId, v.nextActorId, v.nextWorldId, v.selectionRef, v.confirmationRef].every(id) && count(v.expectedRosterRevision);
     case "absence-upgrade": return exact(v, ["kind", "grantId", "ruleRef"]) && id(v.grantId) && id(v.ruleRef);
     case "focus": return exact(v, ["kind", "target"]) && (v.target === null || target(v.target));
     case "receipt": return exact(v, ["kind", "operationId", "worldRevision", "phase", "occurredAt", "outcomeRef"]) && typeof v.operationId === "string" && /^[a-zA-Z0-9:._-]{1,192}$/.test(v.operationId) && count(v.worldRevision) && ["started", "completed", "failed", "not-started", "uncertain"].includes(String(v.phase)) && count(v.occurredAt) && id(v.outcomeRef);
@@ -334,15 +362,33 @@ function operation(v: unknown): v is ActorControlOperation {
 }
 function parse(raw: unknown): ActorControlInput {
   const v = copy(raw);
-  if (!own(v) || !exact(v, ["type", "version", "id", "actorId", "worldId", "expectedRevision", "at", "lease", "operation"]) || v.type !== "actorControlInput" || !["1.0.0", "1.1.0"].includes(String(v.version)) || !id(v.id) || !id(v.actorId) || !id(v.worldId) || !count(v.expectedRevision) || !count(v.at) || !operation(v.operation) || v.version === "1.0.0" && v.operation.kind === "commands")
+  if (!own(v) || !exact(v, ["type", "version", "id", "actorId", "worldId", "expectedRevision", "at", "lease", "operation"]) || v.type !== "actorControlInput" || !["1.0.0", "1.1.0", "1.2.0"].includes(String(v.version)) || !id(v.id) || !id(v.actorId) || !id(v.worldId) || !count(v.expectedRevision) || !count(v.at) || !operation(v.operation) || v.version === "1.0.0" && v.operation.kind === "commands" || v.operation.kind === "retire-player" && v.version !== "1.2.0")
     fail("invalid-input");
   const lease = v.lease;
   if (lease !== null && (!own(lease) || !exact(lease, ["authorityEpoch", "focusEpoch", "taskGeneration", "consentEpoch", "expiresAt"]) || !Object.values(lease).every(count)))
     fail("invalid-input");
   return v as unknown as ActorControlInput;
 }
+function validRetirementProof(value: unknown): value is ActorRetirementProof {
+  return own(value) && exact(value, ["oldActorId", "oldWorldId", "oldPlayerProviderId", "nextActorId", "nextWorldId", "npcProviderId", "expectedRosterRevision", "selectionRef", "confirmationRef"])
+    && [value.oldActorId, value.oldWorldId, value.oldPlayerProviderId, value.nextActorId, value.nextWorldId, value.npcProviderId, value.selectionRef, value.confirmationRef].every(id)
+    && count(value.expectedRosterRevision) && value.oldActorId !== value.nextActorId && value.oldPlayerProviderId !== value.npcProviderId;
+}
+function matchesRetirementInput(proof: ActorRetirementProof, input: ActorControlInput): boolean {
+  const op = input.operation;
+  return op.kind === "retire-player" && proof.oldActorId === input.actorId && proof.oldWorldId === input.worldId
+    && proof.nextActorId === op.nextActorId && proof.nextWorldId === op.nextWorldId && proof.npcProviderId === op.npcProviderId
+    && proof.expectedRosterRevision === op.expectedRosterRevision && proof.selectionRef === op.selectionRef && proof.confirmationRef === op.confirmationRef;
+}
 function decision(value: unknown, input: ActorControlInput, policyVersion: string): value is ActorControlDecision {
-  return plainJson(value) && own(value) && exact(value, ["allowed", "actorId", "worldId", "requestId", "policyVersion", "providerId", "decisionProviderId", "source", "origin", "reference"]) && value.allowed === true && value.actorId === input.actorId && value.worldId === input.worldId && value.requestId === input.id && value.policyVersion === policyVersion && id(value.providerId) && id(value.decisionProviderId) && id(value.reference) && (value.source === "player" ? ["direct-player", "approved-proposal"].includes(String(value.origin)) : value.source === "delegated" ? value.origin === "delegated-ai" : value.origin === value.source) && ["player", "npc", "script", "world", "delegated"].includes(String(value.source));
+  const op = input.operation, retirement = op.kind === "retire-player";
+  if (!(plainJson(value) && own(value) && exact(value, ["allowed", "actorId", "worldId", "requestId", "policyVersion", "providerId", "decisionProviderId", "source", "origin", "reference", ...(retirement ? ["retirementProof"] : [])]) && value.allowed === true && value.actorId === input.actorId && value.worldId === input.worldId && value.requestId === input.id && value.policyVersion === policyVersion && id(value.providerId) && id(value.decisionProviderId) && id(value.reference) && (value.source === "player" ? ["direct-player", "approved-proposal"].includes(String(value.origin)) : value.source === "delegated" ? value.origin === "delegated-ai" : value.origin === value.source) && ["player", "npc", "script", "world", "delegated"].includes(String(value.source))))
+    return false;
+  if (!retirement)
+    return true;
+  const proof = value.retirementProof;
+  return value.source === "player" && value.origin === "direct-player" && validRetirementProof(proof)
+    && proof.oldPlayerProviderId === value.providerId && matchesRetirementInput(proof, input);
 }
 function view(s: ActorControlSnapshot): ActorControlView {
   return { actorId: s.actor.actorId, worldId: s.actor.worldId, providerId: s.actor.authority.providerId, providerKind: s.actor.authority.kind, authorityEpoch: s.actor.authority.epoch, focusEpoch: s.actor.focusEpoch, revision: s.actor.revision, focus: s.actor.focus && { ...s.actor.focus }, mode: s.mode, consentEpoch: s.consentEpoch, taskGeneration: s.taskGeneration, activeGoal: s.activeGoal };
@@ -356,7 +402,7 @@ function initial(options: ActorControlOptions): ActorControlSnapshot {
   const actor = createActorFoundation({ ...options.actor, revisionRequired: true }).snapshot();
   return { type: "actorControlSnapshot", version: CONTROL_VERSION, policyVersion: options.policyVersion, policyBinding: policyBinding(options), actor, at: 0, mode: actor.authority.kind === "player" ? "player" : "autonomous", playerAssociated: actor.authority.kind === "player", consentEpoch: 0, taskGeneration: 0, consent: null, activeGoal: null, goals: {}, work: {}, operations: {}, disconnect: null, receipts: [], archiveRef: null, continuity: {} };
 }
-const live = (s: ActorControlSnapshot) => s.mode === "player" || s.mode === "autonomous" || (s.mode === "temporary-npc" || s.mode === "full-npc") && !!s.consent?.active;
+const live = (s: ActorControlSnapshot) => s.mode === "player" || s.mode === "autonomous" || s.mode === "retired-npc" || (s.mode === "temporary-npc" || s.mode === "full-npc") && !!s.consent?.active;
 function advance(value: number) {
   if (!count(value + 1))
     fail("capacity");
@@ -576,15 +622,20 @@ function transition(options: ActorControlOptions, s: ActorControlSnapshot, input
     }
     case "takeover": {
       requireSource("player", "world");
+      if (s.mode === "retired-npc" && (d.source !== "world" || op.providerId === s.retirement?.oldPlayerProviderId))
+        fail("unauthorized");
       if (s.playerAssociated && (!s.consent?.active || s.consent.providerId !== op.providerId))
         fail("unauthorized");
       finishTransfer(op.providerId, "npc", null);
-      s.mode = s.playerAssociated ? "temporary-npc" : "autonomous";
+      if (s.mode !== "retired-npc")
+        s.mode = s.playerAssociated ? "temporary-npc" : "autonomous";
       s.disconnect = null;
       break;
     }
     case "return-player": {
       requireSource("player", "world");
+      if (s.mode === "retired-npc")
+        fail("unauthorized");
       if (op.command && d.source !== "player")
         fail("unauthorized");
       if (d.source === "player" && d.providerId !== op.providerId)
@@ -597,6 +648,30 @@ function transition(options: ActorControlOptions, s: ActorControlSnapshot, input
         cancelGoal(s);
         addAction(s, actor, op.command, "direct-action", "player", null, d.reference, d.origin, d.decisionProviderId);
       }
+      break;
+    }
+    case "retire-player": {
+      checkLease(s, input);
+      requireSource("player");
+      if (d.origin !== "direct-player" || !permittedSource(s, d) || !d.retirementProof)
+        fail("unauthorized");
+      if (s.mode !== "player" || !s.playerAssociated || s.actor.focus === null)
+        fail("blocked");
+      if (Object.values(s.operations).some(op => ["reserved", "started", "uncertain"].includes(op.state)))
+        fail("reconcile-required");
+      // Retirement never dispatches or silently discards previously accepted work.
+      // The host must cancel/drain the queue and reconcile prior effects first.
+      if (s.actor.pending.length !== 0 || Object.keys(s.work).length !== 0 || s.activeGoal !== null
+        || Object.values(s.goals).some(goal => goal.status !== "completed" && goal.status !== "cancelled"))
+        fail("blocked");
+      s.consentEpoch = advance(s.consentEpoch);
+      if (s.consent)
+        s.consent.active = false;
+      finishTransfer(op.npcProviderId, "npc", null);
+      s.playerAssociated = false;
+      s.mode = "retired-npc";
+      s.retirement = copy(d.retirementProof);
+      s.disconnect = null;
       break;
     }
     case "absence-upgrade": {
@@ -642,6 +717,8 @@ function transition(options: ActorControlOptions, s: ActorControlSnapshot, input
     }
     case "resume": {
       requireSource("world", "player");
+      if (s.mode === "retired-npc" && d.source !== "world")
+        fail("unauthorized");
       finishTransfer(s.actor.authority.providerId, s.actor.authority.kind, s.actor.focus);
       break;
     }
@@ -771,7 +848,7 @@ export function createActorControl(options: ActorControlOptions, ports: Ports = 
         return { status: "resume-required" };
       if (input.at < state.at)
         return { status: "invalid-input" };
-      if (["command", "commands", "activate-goal", "plan", "reassess-goal", "focus", "reserve"].includes(input.operation.kind))
+      if (["command", "commands", "activate-goal", "plan", "reassess-goal", "focus", "reserve", "retire-player"].includes(input.operation.kind))
         checkLease(state, input);
       let approved: unknown;
       try {
@@ -847,7 +924,7 @@ function validLease(value: unknown): value is ActorControlLease {
 function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorControlSnapshot {
   try {
     const baseline = initial(options), value = copy(raw);
-    if (!own(value) || !exact(value, Object.keys(baseline)) || value.type !== baseline.type
+    if (!own(value) || !exact(value, [...Object.keys(baseline), ...(value.mode === "retired-npc" ? ["retirement"] : [])]) || value.type !== baseline.type
       || value.version !== baseline.version || value.policyVersion !== options.policyVersion
       || value.policyBinding !== baseline.policyBinding)
       invalidSnapshot();
@@ -857,7 +934,7 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
     if (s.archiveRef !== null && !id(s.archiveRef))
       invalidSnapshot();
     if (!count(s.at) || !count(s.consentEpoch) || !count(s.taskGeneration) || typeof s.playerAssociated !== "boolean"
-      || !["player", "autonomous", "temporary-npc", "full-npc", "completion-only", "disconnected", "suspended"].includes(s.mode)
+      || !["player", "autonomous", "temporary-npc", "full-npc", "completion-only", "disconnected", "suspended", "retired-npc"].includes(s.mode)
       || !Array.isArray(s.receipts) || s.receipts.length > (options.maxReceipts ?? 64)
       || !own(s.goals) || Object.keys(s.goals).length > (options.maxGoals ?? 128)
       || !own(s.work) || !own(s.operations) || Object.keys(s.operations).length > (options.maxOperations ?? 128))
@@ -869,9 +946,9 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
       || !s.consent.scopeRefs.every(id) || canonical([...new Set(s.consent.scopeRefs)].sort()) !== canonical(s.consent.scopeRefs)
       || !id(s.consent.playerProviderId) || !count(s.consent.grantedAt) || s.consent.grantedAt > s.at
       || !validProvenance({ source: "player", origin: s.consent.origin, sourceRef: s.consent.sourceRef, decisionProviderId: s.consent.decisionProviderId })
-      || !s.playerAssociated))
+      || !s.playerAssociated && s.mode !== "retired-npc"))
       invalidSnapshot();
-    if (s.consent === null && s.consentEpoch !== 0)
+    if (s.consent === null && s.consentEpoch !== 0 && s.mode !== "retired-npc")
       invalidSnapshot();
     if (s.mode === "player" && (!s.playerAssociated || s.actor.authority.kind !== "player")
       || s.mode === "autonomous" && (s.playerAssociated || s.actor.authority.kind === "player")
@@ -879,11 +956,16 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
         || !s.consent?.active || s.consent.providerId !== s.actor.authority.providerId)
       || ["completion-only", "disconnected", "suspended"].includes(s.mode) && !s.playerAssociated)
       invalidSnapshot();
+    if (s.mode === "retired-npc" && (!validRetirementProof(s.retirement) || s.retirement.oldActorId !== s.actor.actorId
+      || s.retirement.oldWorldId !== s.actor.worldId || s.retirement.oldPlayerProviderId === s.actor.authority.providerId
+      || s.playerAssociated || s.actor.authority.kind !== "npc" || s.actor.focus !== null || s.consent?.active
+      || s.consentEpoch < 1 || s.taskGeneration < 1))
+      invalidSnapshot();
     if (s.disconnect !== null && (!own(s.disconnect) || !exact(s.disconnect, ["at", "commandSequence"])
       || !count(s.disconnect.at) || s.disconnect.at > s.at
       || s.disconnect.commandSequence !== null && (!count(s.disconnect.commandSequence) || s.disconnect.commandSequence < 1)))
       invalidSnapshot();
-    if (["player", "autonomous", "temporary-npc", "full-npc"].includes(s.mode) && s.disconnect !== null
+    if (["player", "autonomous", "temporary-npc", "full-npc", "retired-npc"].includes(s.mode) && s.disconnect !== null
       || ["completion-only", "disconnected"].includes(s.mode) && s.disconnect === null)
       invalidSnapshot();
     for (const [key, g] of Object.entries(s.goals)) {
@@ -892,7 +974,8 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
         || !action({ intent: g.intent, target: g.target, phases: [], targetRef: null }) || !bound(g.target)
         || !["active", "needs-reassessment", "cancelled", "completed"].includes(g.status)
         || !count(g.generation) || g.generation > s.taskGeneration || !validProvenance(g)
-        || (["active", "needs-reassessment"].includes(g.status) !== (s.activeGoal === g.sequence)))
+        || (["active", "needs-reassessment"].includes(g.status) !== (s.activeGoal === g.sequence))
+        || s.mode === "retired-npc" && ["active", "needs-reassessment"].includes(g.status) && g.source === "player")
         invalidSnapshot();
     }
     if (s.activeGoal !== null && (!count(s.activeGoal) || !Object.hasOwn(s.goals, String(s.activeGoal))))
@@ -909,6 +992,7 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
         || w.commandKind !== entry.command.kind || !sameTarget(w.target, entry.command)
         || !action({ intent: w.intent, target: w.target, phases: w.phases, targetRef: w.targetRef }) || !bound(w.target)
         || w.originProviderId !== entry.command.providerId || !validProvenance(w)
+        || s.mode === "retired-npc" && w.source === "player"
         || w.cancelRef !== null && !id(w.cancelRef)
         || !count(w.step) || (w.commandKind === "delegate-goal" ? w.phases.length !== 0 || w.step !== 0 || w.operationId !== null || w.begunAt !== null || w.goalSequence !== null : w.step >= w.phases.length)
         || w.begunAt !== null && (!count(w.begunAt) || w.begunAt > s.at)
@@ -925,6 +1009,7 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
         || !validLease(issued.lease) || issued.lease.authorityEpoch > s.actor.authority.epoch || issued.lease.focusEpoch > s.actor.focusEpoch
         || issued.lease.taskGeneration > s.taskGeneration || issued.lease.consentEpoch > s.consentEpoch
         || !["reserved", "started", "uncertain", "completed", "failed", "not-started"].includes(issued.state)
+        || s.mode === "retired-npc" && issued.source === "player" && ["reserved", "started", "uncertain"].includes(issued.state)
         || issued.goalSequence !== null && (!count(issued.goalSequence) || !Object.hasOwn(s.goals, String(issued.goalSequence))))
         invalidSnapshot();
       if (!count(issued.issuedAt) || issued.issuedAt > s.at) invalidSnapshot();
@@ -965,7 +1050,7 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
     }
     else if (s.disconnect?.commandSequence !== null && s.disconnect?.commandSequence !== undefined)
       invalidSnapshot();
-    let lastRevision = -1;
+    let lastRevision = -1, retirementSeen = false;
     const seen = new Set<string>();
     for (const r of s.receipts) {
       if (!own(r) || !exact(r, ["id", "fingerprint", "beforeRevision", "afterRevision", "output"])
@@ -975,6 +1060,13 @@ function validateSnapshot(options: ActorControlOptions, raw: unknown): ActorCont
       const input = parse(JSON.parse(r.fingerprint));
       if (canonical(input) !== r.fingerprint || input.id !== r.id || input.actorId !== s.actor.actorId || input.worldId !== s.actor.worldId
         || input.expectedRevision !== r.beforeRevision || input.at > s.at || !validOutput(r.output))
+        invalidSnapshot();
+      if (input.operation.kind === "retire-player") {
+        if (retirementSeen || s.mode !== "retired-npc" || !s.retirement || !matchesRetirementInput(s.retirement, input))
+          invalidSnapshot();
+        retirementSeen = true;
+      }
+      if (retirementSeen && ["return-player", "grant", "revoke", "absence-upgrade", "disconnect", "focus"].includes(input.operation.kind))
         invalidSnapshot();
       lastRevision = r.afterRevision;
       seen.add(r.id);
@@ -1035,7 +1127,8 @@ export function restoreActorControl(options: ActorControlOptions, snapshot: unkn
       if (canonical(previous.actor) !== canonical(migrated.actor)
         || ["at", "mode", "playerAssociated", "consentEpoch", "taskGeneration", "activeGoal", "consent", "goals", "work", "receipts", "archiveRef"].some(key => canonical(previous[key]) !== canonical(migrated[key]))
         || !preservesOperationHistory(previous.operations, migrated.operations)
-        || canonical(Object.hasOwn(previous, "continuity") ? previous.continuity : {}) !== canonical(migrated.continuity)) invalidSnapshot();
+        || canonical(Object.hasOwn(previous, "continuity") ? previous.continuity : {}) !== canonical(migrated.continuity)
+        || canonical(previous.retirement ?? null) !== canonical(migrated.retirement ?? null)) invalidSnapshot();
     }
     controller.load(candidate);
     return controller;

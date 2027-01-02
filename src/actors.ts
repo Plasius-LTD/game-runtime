@@ -3,7 +3,7 @@ import type { ActorControlOptions, ActorControlRecord, ActorControlSnapshot, Act
 export { createActorPorts } from "./actor-foundation.js";
 export { actorResourceOwner } from "./actor-control.js";
 export type { ActorAuthority, ActorTarget, ActorView, ActorPortName } from "./actor-foundation.js";
-export type { ActorControlAction, ActorControlLease, ActorControlInput, ActorControlOperation, ActorControlDecision, ActorControlRecord, ActorControlResult, ActorControlView, ActorContinuityReference, ActorControlMigrations } from "./actor-control.js";
+export type { ActorControlAction, ActorControlLease, ActorControlInput, ActorControlOperation, ActorControlDecision, ActorControlRecord, ActorControlResult, ActorControlView, ActorContinuityReference, ActorControlMigrations, ActorRetirementProof } from "./actor-control.js";
 
 /** Trusted topology/policy and bounded retention for one canonical Control owner. */
 export type PersistentActorOptions = ActorControlOptions;

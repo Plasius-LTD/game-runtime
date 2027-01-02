@@ -88,6 +88,19 @@ in [ADR0015](docs/adrs/adr-0015-supported-actor-control-owner.md) and
 knowledge and plan modules share its continuity references.
 Application host/model qualification and remotely gated rollout stay separate.
 
+An additive input1.2.0 `retire-player` transition is distinct from temporary
+NPC consent and absence: an independent host decision must bind explicit
+direct-player confirmation, old/new actor and world, exact roster revision
+and selection, and the new NPC provider. It rejects queued or unresolved
+work rather than replaying it. The durable retired-NPC marker retains actor
+identity, completed evidence and private continuity while fencing former
+human authority; no return-player or automatic reselection is provided.
+The host still atomically commits the new active roster selection with the
+staged old actor retirement. See
+[ADR0016](docs/adrs/adr-0016-permanent-player-retirement.md) and
+[TDR0007](docs/tdrs/tdr-0007-permanent-player-retirement-qualification.md).
+This candidate grants no live retirement route or clone authority.
+
 Typed action-plan intake is being qualified privately under
 [ADR0014](docs/adrs/adr-0014-typed-plans-and-ordered-control-admission.md) and
 [TDR0005](docs/tdrs/tdr-0005-typed-plan-qualification.md). It reuses shared spatial
