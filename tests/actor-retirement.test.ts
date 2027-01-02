@@ -196,3 +196,26 @@ describe("permanent retirement is not temporary NPC consent or automatic reselec
     expect(player.apply(packet(player, "old-new-command", command())).status).toBe("unauthorized");
   });
 });
+
+describe("retired NPC goal reassessment retains current authority", () => {
+  it.each(["resume", "takeover"] as const)("rejects former-player reassessment after world %s with a fresh lease", (transition) => {
+    const f = fixture((input, view) => {
+      const d = worldResume(input, view)!;
+      return input.operation.kind === "reassess-goal" && input.id === "former-player-reassess"
+        ? { ...d, source: "player", origin: "direct-player", providerId: "player", decisionProviderId: "player" }
+        : d;
+    });
+    f.accept("retire", retirement);
+    f.accept("npc-goal", { kind: "command", commandKind: "delegate-goal", intent: "study", target: body, phases: [], targetRef: null });
+    const goalSequence = f.accept("activate-npc-goal", { kind: "activate-goal" }).output!.goalSequence!;
+    f.accept("world-transfer", transition === "resume" ? { kind: "resume" } : { kind: "takeover", providerId: "next-npc" });
+    const before = f.actor.snapshot();
+    expect(before.goals[String(goalSequence)]!.status).toBe("needs-reassessment");
+    const reassess: ActorControlOperation = { kind: "reassess-goal", goalSequence };
+    expect(f.actor.apply(packet(f.actor, "former-player-reassess", reassess)).status).toBe("unauthorized");
+    expect(f.actor.snapshot()).toEqual(before);
+    f.accept("current-npc-reassess", reassess);
+    expect(f.actor.snapshot().goals[String(goalSequence)]!.status).toBe("active");
+    expect(replayPersistentActor(options(), f.history)).toEqual(f.actor.snapshot());
+  });
+});

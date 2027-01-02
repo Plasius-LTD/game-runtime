@@ -574,6 +574,8 @@ function transition(options: ActorControlOptions, s: ActorControlSnapshot, input
     case "reassess-goal": {
       checkLease(s, input);
       requireSource("world", "player", "npc", "script");
+      if (s.mode === "retired-npc" && d.source === "player")
+        fail("unauthorized");
       const g = s.goals[String(op.goalSequence)];
       if (!live(s) || s.activeGoal !== op.goalSequence || !g || g.status !== "needs-reassessment")
         fail("blocked");
