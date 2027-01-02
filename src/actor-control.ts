@@ -663,8 +663,9 @@ function transition(options: ActorControlOptions, s: ActorControlSnapshot, input
         fail("reconcile-required");
       // Retirement never dispatches or silently discards previously accepted work.
       // The host must cancel/drain the queue and reconcile prior effects first.
-      if (s.actor.pending.length !== 0 || Object.keys(s.work).length !== 0 || s.activeGoal !== null
-        || Object.values(s.goals).some(goal => goal.status !== "completed" && goal.status !== "cancelled"))
+      // Valid snapshots and goal transitions maintain exactly one unsettled
+      // goal iff activeGoal is non-null; settled historical goals remain.
+      if (s.actor.pending.length !== 0 || Object.keys(s.work).length !== 0 || s.activeGoal !== null)
         fail("blocked");
       s.consentEpoch = advance(s.consentEpoch);
       if (s.consent)

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { canonicalActorData } from "../src/actor-data.js";
 import { createPersistentActor, replayPersistentActor, restorePersistentActor } from "../src/actors.js";
 import type { ActorControlDecision, ActorControlInput, ActorControlOperation, ActorControlRecord, ActorRetirementProof, PersistentActor, PersistentActorOptions, PersistentActorSnapshot } from "../src/actors.js";
 
@@ -218,4 +219,84 @@ describe("retired NPC goal reassessment retains current authority", () => {
     expect(f.actor.snapshot().goals[String(goalSequence)]!.status).toBe("active");
     expect(replayPersistentActor(options(), f.history)).toEqual(f.actor.snapshot());
   });
+});
+
+
+describe("retirement boundary complete negative and legacy coverage", () => {
+  it("denies a matching independent proof for a different current player", () => {
+    const f = fixture((input, view) => ({
+      ...authority(input, view)!, providerId: "foreign-player", decisionProviderId: "foreign-player",
+      retirementProof: { ...proof, oldPlayerProviderId: "foreign-player" },
+    }));
+    const before = f.actor.snapshot();
+    expect(f.actor.apply(packet(f.actor, "foreign-current-owner", retirement)).status).toBe("unauthorized");
+    expect(f.actor.snapshot()).toEqual(before);
+  });
+
+  it("blocks retirement with no active player focus even with a valid host proof", () => {
+    const config = options();
+    const actor = createPersistentActor({ ...config, actor: { ...config.actor, initialFocus: null } }, { authorize: authority });
+    const before = actor.snapshot();
+    expect(actor.apply(packet(actor, "no-player-focus", retirement)).status).toBe("blocked");
+    expect(actor.snapshot()).toEqual(before);
+  });
+
+  it("preserves autonomous takeover for an actor that was never player-associated", () => {
+    const config = options("native-actor");
+    const actor = createPersistentActor({ ...config, actor: { ...config.actor, initialFocus: null, authority: { providerId: "native-npc", kind: "npc", epoch: 1 } } }, { authorize: authority });
+    expect(actor.apply(packet(actor, "native-takeover", { kind: "takeover", providerId: "next-native-npc" })).status).toBe("accepted");
+    expect(actor.view().mode).toBe("autonomous");
+    expect(actor.view().providerId).toBe("next-native-npc");
+    expect(actor.snapshot().playerAssociated).toBe(false);
+    expect(actor.snapshot().retirement).toBeUndefined();
+  });
+
+  it("requires all unsettled goal references to match the unique active goal while retaining settled history", () => {
+    const f = fixture();
+    f.accept("human-goal", { kind: "command", commandKind: "delegate-goal", intent: "study", target: body, phases: [], targetRef: null });
+    const goalSequence = f.accept("activate-human-goal", { kind: "activate-goal" }).output!.goalSequence!;
+    expect(f.actor.apply(packet(f.actor, "active-human-retire", retirement)).status).toBe("blocked");
+    f.accept("cancel-human-goal", { kind: "cancel", sequences: [goalSequence], reasonRef: "direct-cancel" });
+    const settled = f.actor.snapshot();
+    expect(settled.activeGoal).toBeNull();
+    expect(settled.goals[String(goalSequence)]!.status).toBe("cancelled");
+    for (const status of ["active", "needs-reassessment"] as const) {
+      const orphaned = structuredClone(settled);
+      orphaned.goals[String(goalSequence)]!.status = status;
+      expect(() => restorePersistentActor(options(), orphaned)).toThrow("invalid-actor-snapshot");
+    }
+    f.accept("retire-settled", retirement);
+    expect(f.actor.snapshot().goals).toEqual(settled.goals);
+    expect(f.actor.view().mode).toBe("retired-npc");
+    expect(replayPersistentActor(options(), f.history)).toEqual(f.actor.snapshot());
+  });
+
+  it("rejects a structurally valid forged post-retirement player-only receipt", () => {
+    const f = fixture(worldResume);
+    f.accept("retire", retirement);
+    f.accept("resume-world", { kind: "resume" });
+    const saved = f.actor.snapshot();
+    expect(restorePersistentActor(options(), saved).snapshot()).toEqual(saved);
+    const tampered = structuredClone(saved);
+    const receipt = tampered.receipts.at(-1)!;
+    const input = JSON.parse(receipt.fingerprint) as ActorControlInput;
+    receipt.fingerprint = canonicalActorData({ ...input, operation: { kind: "disconnect" } });
+    expect(() => restorePersistentActor(options(), tampered)).toThrow("invalid-actor-snapshot");
+  });
+});
+
+it("permits an explicit schema migration only when retirement provenance survives unchanged", () => {
+  const f = fixture();
+  f.accept("retire", retirement);
+  const current = f.actor.snapshot();
+  const legacy = { ...structuredClone(current), version: "legacy" };
+  const original = structuredClone(legacy);
+  const migrate = (previous: unknown): PersistentActorSnapshot => ({ ...(previous as PersistentActorSnapshot), version: current.version });
+  expect(restorePersistentActor(options(), legacy, {}, { legacy: migrate }).snapshot()).toEqual(current);
+  expect(() => restorePersistentActor(options(), legacy, {}, { legacy: previous => {
+    const candidate = migrate(previous);
+    candidate.retirement = { ...proof, confirmationRef: "forged-confirmation" };
+    return candidate;
+  } })).toThrow("invalid-actor-snapshot");
+  expect(legacy).toEqual(original);
 });
