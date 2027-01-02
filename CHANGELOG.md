@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Select bounded deterministic local routes over independently admitted loaded
+  support, occupancy and directional collision evidence; exact current route
+  revalidation remains inert and never grants movement authority (#57).
+
 - Revalidate a prepared typed plan against the exact independently authenticated
   artifact and re-derived ordered Control input at final context read, rejecting
   substitution and stale evidence without world writes (#42).

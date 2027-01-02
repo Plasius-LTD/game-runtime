@@ -19,3 +19,5 @@
 - [ADR0014: Typed plans and ordered Control admission](adr-0014-typed-plans-and-ordered-control-admission.md)
 
 - [ADR0015: One supported actor Control owner](adr-0015-supported-actor-control-owner.md)
+
+- [ADR0018: Admitted local navigation](adr-0018-admitted-local-navigation.md)
