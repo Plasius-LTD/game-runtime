@@ -7,7 +7,7 @@ const load=specifier=>cjs?require(specifier):import(specifier);
 const api=await load('@plasius/game-runtime/actors');
 const knowledge=await load('@plasius/game-runtime/actors/knowledge');
 const plans=await load('@plasius/game-runtime/actors/plans');
-assert.deepEqual(Object.keys(api).sort(),['actorResourceOwner','createActorPorts','createPersistentActor','replayPersistentActor','restorePersistentActor'].sort());
+assert.deepEqual(Object.keys(api).sort(),['actorResourceOwner','createActorPorts','createPersistentActor','replayPersistentActor','restorePersistentActor','selectDailyNpcActivities','prepareDailyNpcActivity'].sort());
 const authorize=(input,view)=>{
  const human=['grant','revoke','return-player'].includes(input.operation.kind);
  const source=['resume','receipt','continuity'].includes(input.operation.kind)?'world':human?'player':view.providerKind;
@@ -15,6 +15,33 @@ const authorize=(input,view)=>{
  return {allowed:true,actorId:input.actorId,worldId:input.worldId,requestId:input.id,policyVersion:'fixture',providerId,decisionProviderId:providerId,source,origin:source==='player'?'direct-player':source,reference:'proof-'+input.id};
 };
 for(const world of ['island','station']){
+ const day=86400000, hour=3600000;
+ const schedule={enabled:true,schedule:{id:'native',revision:1,worldId:world,anchorRef:'clock-anchor',effectiveFromWorldMs:0,slots:[]},
+  clock:{worldId:world,anchorRef:'clock-anchor',revision:2,worldMs:8*hour+45*60000,worldRevision:2},
+  cursor:{worldId:world,anchorRef:'clock-anchor',scheduleId:'native',revision:0,throughWorldMs:7*hour+45*60000},
+  throughWorldMs:8*hour+45*60000,limits:{maxCatchUpMs:day,maxOccurrences:5,maxSlots:8,maxCommitted:8},committedIds:[]};
+ const residents=new Map();
+ for(const [i,[id,role,intent,targetRef]] of [['hearth-1','soldier','buy-bread','hearth-2'],['hearth-3','adventurer','buy-apple','hearth-2'],['hearth-2','merchant','speak','hearth-1']].entries()){
+  const target={embodimentId:'body:'+id,contextId:world},providerId='npc:'+id;
+  const npc=api.createPersistentActor({actor:{actorId:id,worldId:world,rulesVersion:'v1',continuityRef:'continuity:'+id,authority:{providerId,kind:'npc',epoch:1},embodiments:[{id:target.embodimentId,kind:'physical'}],contexts:[world],bindings:[target],initialFocus:null,queueLimit:8},policyVersion:'fixture',completionProviderId:'completion'});
+  residents.set(id,npc);schedule.schedule.slots.push({id:'slot-'+i,actorId:id,providerId,roleRef:role,ruleRef:'rule:'+intent,offsetMs:8*hour+i*5*60000,action:{intent,target,targetRef,phases:['perform']}});
+ }
+ const selection=api.selectDailyNpcActivities(schedule);
+ assert.equal(selection.status,'selected');assert.equal(selection.occurrences.length,3);
+ assert.deepEqual(api.selectDailyNpcActivities(JSON.parse(JSON.stringify(schedule))),selection);
+ for(const occurrence of selection.occurrences){
+  const resident=residents.get(occurrence.actorId),actor=resident.view(),before=resident.snapshot();
+  const evidence={occurrenceId:occurrence.id,clockRevision:2,worldRevision:2,scheduleRevision:1,roleRef:occurrence.roleRef,actor,observationRef:'native-observation',actionRef:occurrence.ruleRef,observedTargetRef:occurrence.action.targetRef,observedAtWorldMs:schedule.clock.worldMs,controlReady:true,present:true,targetVisible:true,actionAllowed:true};
+  const candidate=api.prepareDailyNpcActivity(schedule,occurrence,actor,evidence);assert.equal(candidate.status,'prepared');
+  assert.equal(api.prepareDailyNpcActivity(schedule,occurrence,actor,{...evidence,targetVisible:false}).status,'unqualified');
+  assert.equal(api.prepareDailyNpcActivity(schedule,occurrence,actor,{...evidence,worldRevision:1}).status,'unqualified');
+  assert.deepEqual(resident.snapshot(),before);
+  const forged=resident.apply({type:'actorControlInput',version:'1.0.0',id:occurrence.id,actorId:actor.actorId,worldId:world,expectedRevision:actor.revision,at:schedule.clock.worldMs,lease:{authorityEpoch:actor.authorityEpoch,focusEpoch:actor.focusEpoch,taskGeneration:actor.taskGeneration,consentEpoch:actor.consentEpoch,expiresAt:schedule.clock.worldMs+1000},operation:{kind:'command',commandKind:'direct-action',...candidate.action}});
+  assert.equal(forged.status,'unauthorized','A selected schedule candidate is not Control admission');
+ }
+ schedule.committedIds=[selection.occurrences[0].id];assert.equal(api.selectDailyNpcActivities(schedule).occurrences.length,2);
+ schedule.limits.maxOccurrences=1;assert.equal(api.selectDailyNpcActivities(schedule).status,'deferred');
+ assert.equal(api.selectDailyNpcActivities({...schedule,enabled:false}).status,'disabled');
  const target={embodimentId:'body',contextId:world},other={embodimentId:'signal',contextId:'dream'};
  const options={actor:{actorId:'traveller',worldId:world,rulesVersion:'v1',continuityRef:'source',authority:{providerId:'provider',kind:'player',epoch:1},embodiments:[{id:'body',kind:'physical'},{id:'signal',kind:'nonphysical'}],contexts:[world,'dream'],bindings:[target,other],initialFocus:target,queueLimit:8},policyVersion:'fixture',completionProviderId:'completion'};
  let actor=api.createPersistentActor(options,{authorize}),records=[];
@@ -57,4 +84,4 @@ for(const world of ['island','station']){
 const installed=JSON.parse(readFileSync(join(process.cwd(),'node_modules/@plasius/game-runtime/package.json'),'utf8'));
 assert.equal(installed.dependencies['@plasius/schema'],'1.5.9');
 assert.equal(installed.dependencies['@plasius/ai'],undefined);
-console.log(JSON.stringify({format:cjs?'cjs':'esm',worlds:2,oneControlOwner:true,knowledgeRootsRetained:true,strictArrayMemberValidation:true}));
+console.log(JSON.stringify({format:cjs?'cjs':'esm',worlds:2,oneControlOwner:true,knowledgeRootsRetained:true,strictArrayMemberValidation:true,nativeNpcSchedule:true}));

@@ -30,3 +30,6 @@ export function restorePersistentActor(options: PersistentActorOptions, raw: unk
 export function replayPersistentActor(options: PersistentActorOptions, records: readonly ActorControlRecord[], baseline?: PersistentActorSnapshot): PersistentActorSnapshot {
   return replayActorControl(options, records, baseline);
 }
+
+export { selectDailyNpcActivities, prepareDailyNpcActivity } from "./actor-schedule.js";
+export type { DailyNpcSlot, DailyNpcScheduleRequest, DailyNpcOccurrence, DailyNpcActivityEvidence, DailyNpcSelection, DailyNpcPreparation } from "./actor-schedule.js";

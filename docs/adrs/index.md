@@ -19,3 +19,5 @@
 - [ADR0014: Typed plans and ordered Control admission](adr-0014-typed-plans-and-ordered-control-admission.md)
 
 - [ADR0015: One supported actor Control owner](adr-0015-supported-actor-control-owner.md)
+
+- [ADR0017: Bounded native NPC daily activity](adr-0017-bounded-native-npc-daily-activity.md)

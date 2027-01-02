@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Add bounded deterministic daily native-NPC activity selection and current
+  evidence preparation through the actors entry, with stable world-instance
+  occurrences, explicit catch-up windows, and no automatic Control/world
+  admission or effect (#55).
+
 ## [0.4.0] - 2026-12-27
 
 - Add one Control owner through the actors entry, with explicit authorised

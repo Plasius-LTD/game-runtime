@@ -461,6 +461,31 @@ Actor checkpoint fixtures exercise malformed restore, exhausted counters and
 preservation of pending receipts. Package qualification does not enable any
 application service or establish production host/model qualification.
 
+## Native NPC daily activity
+
+The existing actors entry also exposes `selectDailyNpcActivities` and
+`prepareDailyNpcActivity`. The host supplies its authenticated world clock and
+durable schedule/cursor, configured work bounds, and committed occurrence IDs.
+Select a bounded recovery endpoint no later than current accepted world time;
+eligible daily slots are ordered by due time and stable ID. Over-budget ranges
+defer without truncation. Never recycle IDs for other activities. No timetable
+or game balancing rules are supplied by the package. The authenticated schedule
+revision must apply from or before the selected cursor; reconcile a historical
+revision separately instead of backfilling it with a freshly authored schedule.
+
+For each selected occurrence, obtain current native NPC Control view and
+authenticated host evidence of explicit Control readiness, current role,
+present actor, visible target and
+allowed rule; preparation rederives the exact current occurrence. An inert
+prepared action still needs ordinary Control authorization and current world
+validation. Commit terminal outcomes and the cursor with the actor/world
+journal. Repeating the interval produces stable IDs; authenticated committed
+IDs are excluded, and elapsed time alone never grants an effect. Reject
+unavailable or stale evidence without inventing world history. This released-base
+slice accepts native autonomous NPCs; the separate unreleased retired-NPC mode
+requires compatibility qualification, not a permanent exclusion. See
+[ADR0017](docs/adrs/adr-0017-bounded-native-npc-daily-activity.md).
+
 ## Provisional actor control qualification
 
 Task [#36](https://github.com/Plasius-LTD/game-runtime/issues/36) exercises
