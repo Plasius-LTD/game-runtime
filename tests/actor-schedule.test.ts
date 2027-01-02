@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createPersistentActor, selectDailyNpcActivities, prepareDailyNpcActivity } from "../src/actors.js";
-import type { DailyNpcScheduleRequest, DailyNpcActivityEvidence, DailyNpcOccurrence } from "../src/actors.js";
+import { createPersistentActor, restorePersistentActor, replayPersistentActor, selectDailyNpcActivities, prepareDailyNpcActivity } from "../src/actors.js";
+import type { DailyNpcScheduleRequest, DailyNpcActivityEvidence, DailyNpcOccurrence, PersistentActorOptions, PersistentActor, ActorControlInput, ActorControlOperation, ActorControlDecision, ActorRetirementProof, ActorControlRecord } from "../src/actors.js";
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const body = (id: string) => ({ embodimentId: "body:" + id, contextId: "reach" });
@@ -99,7 +99,7 @@ describe("native NPC daily activity planning", () => {
     ];
     for (const change of changes) expect(prepareDailyNpcActivity(r, o, v, { ...e, ...change }).status).toBe("unqualified");
     for (const change of [
-      { providerKind: "player", mode: "player" }, { mode: "temporary-npc" }, { mode: "retired-npc" }, { mode: "suspended" },
+      { providerKind: "player", mode: "player" }, { mode: "temporary-npc" }, { mode: "retired-npc", providerKind: "player" }, { mode: "suspended" },
       { mode: "disconnected" }, { activeGoal: 3 }, { providerId: "different" }, { worldId: "other" }, { actorId: "other" },
     ]) {
       const current = { ...v, ...change };
@@ -133,4 +133,58 @@ describe("native NPC daily activity planning", () => {
     expect(due(r).map(o => o.id)).toEqual(["daily:reach:0:apple", "daily:reach:0:bread"]);
     r.cursor.throughWorldMs = r.clock.worldMs; expect(due(r)).toEqual([]);
   });
+});
+
+
+it("defers a valid expanded page over the serialized byte limit instead of throwing or truncating", () => {
+  const r = fixture();
+  const template = r.schedule.slots[0]!;
+  r.schedule.slots = Array.from({ length: 32 }, (_, i) => ({ ...structuredClone(template), id: "slot-" + i }));
+  r.cursor.throughWorldMs = 0; r.throughWorldMs = 31 * DAY; r.clock.worldMs = r.throughWorldMs;
+  r.limits = { maxCatchUpMs: 31 * DAY, maxOccurrences: 4096, maxSlots: 32, maxCommitted: 8 };
+  // 992 due occurrences are within the declared count and elapsed budget,
+  // but the expanded detached JSON exceeds the runtime state byte limit.
+  expect(selectDailyNpcActivities(r)).toEqual({ status: "deferred" });
+  expect(prepareDailyNpcActivity(r, null, null, null)).toEqual({ status: "deferred" });
+  r.throughWorldMs = 2 * DAY;
+  const page = due(r);
+  expect(page).toHaveLength(64);
+  expect(new TextEncoder().encode(JSON.stringify(page)).byteLength).toBeLessThan(256 * 1024);
+  const o = page[0]!;
+  expect(prepareDailyNpcActivity(r, o, actor(o.actorId).view(), evidence(r, o)).status).toBe("prepared");
+  expect(r.cursor.throughWorldMs).toBe(0);
+});
+
+it("prepares actual permanently retired NPC work after authenticated resume and preserves the old player fence", () => {
+  const r=fixture(), o=due(r)[0]!, id=o.actorId, target=body(id), oldProvider="player:original";
+  const options: PersistentActorOptions={actor:{actorId:id,worldId:r.schedule.worldId,continuityRef:"continuity:"+id,rulesVersion:"v1",
+    authority:{providerId:oldProvider,kind:"player",epoch:1},initialFocus:target,embodiments:[{id:target.embodimentId,kind:"physical"}],contexts:[target.contextId],bindings:[target],queueLimit:4},policyVersion:"native-v1",completionProviderId:"completion"};
+  const proof:ActorRetirementProof={oldActorId:id,oldWorldId:r.schedule.worldId,oldPlayerProviderId:oldProvider,nextActorId:"new-traveller",nextWorldId:r.schedule.worldId,npcProviderId:o.providerId,expectedRosterRevision:1,selectionRef:"verified-selection",confirmationRef:"verified-confirmation"};
+  let allowNpc=false;
+  const authorize=(input:ActorControlInput,view:ReturnType<PersistentActor["view"]>):ActorControlDecision|null=>{
+    const kind=input.operation.kind, source=kind==="retire-player"?"player":kind==="resume"?"world":"npc";
+    if(source==="npc"&&!allowNpc)return null;
+    const providerId=source==="player"?oldProvider:source==="world"?"world":view.providerId;
+    return {allowed:true,actorId:input.actorId,worldId:input.worldId,requestId:input.id,policyVersion:"native-v1",providerId,decisionProviderId:providerId,source,origin:source==="player"?"direct-player":source,reference:"verified-"+input.id,...(kind==="retire-player"?{retirementProof:proof}:{})};
+  };
+  let a=createPersistentActor(options,{authorize});const records:ActorControlRecord[]=[];
+  const packet=(requestId:string,operation:ActorControlOperation):ActorControlInput=>{const v=a.view(),at=a.snapshot().at+1;return {type:"actorControlInput",version:operation.kind==="retire-player"?"1.2.0":"1.0.0",id:requestId,actorId:v.actorId,worldId:v.worldId,expectedRevision:v.revision,at,lease:{authorityEpoch:v.authorityEpoch,focusEpoch:v.focusEpoch,taskGeneration:v.taskGeneration,consentEpoch:v.consentEpoch,expiresAt:at+100},operation};};
+  const accept=(requestId:string,operation:ActorControlOperation)=>{const result=a.apply(packet(requestId,operation));expect(result.status).toBe("accepted");if(result.status!=="accepted")throw Error(result.status);records.push(result.record);};
+  const command:ActorControlOperation={kind:"command",commandKind:"direct-action",...o.action};
+  const oldView=a.view(),oldPacket=packet("old-player-command",command);
+  expect(prepareDailyNpcActivity(r,o,oldView,{...evidence(r,o),actor:oldView}).status).toBe("unqualified");
+  accept("retire",{kind:"retire-player",npcProviderId:proof.npcProviderId,nextActorId:proof.nextActorId,nextWorldId:proof.nextWorldId,expectedRosterRevision:proof.expectedRosterRevision,selectionRef:proof.selectionRef,confirmationRef:proof.confirmationRef});
+  a=restorePersistentActor(options,a.snapshot(),{authorize});
+  expect(a.view().mode).toBe("retired-npc");expect(a.snapshot().playerAssociated).toBe(false);
+  expect(prepareDailyNpcActivity(r,o,a.view(),{...evidence(r,o),actor:a.view(),controlReady:false}).status).toBe("unqualified");
+  accept("resume-world",{kind:"resume"});
+  const view=a.view(), before=a.snapshot(), e={...evidence(r,o),actor:view};
+  const prepared=prepareDailyNpcActivity(r,o,view,e);
+  expect(prepared).toMatchObject({status:"prepared",occurrence:o,action:o.action,actorRevision:view.revision,authorityEpoch:view.authorityEpoch,focusEpoch:view.focusEpoch});
+  expect(a.snapshot()).toEqual(before);
+  expect(prepareDailyNpcActivity(r,o,view,{...e,actor:oldView}).status).toBe("unqualified");
+  expect(a.apply(oldPacket).status).not.toBe("accepted");
+  expect(a.apply(packet("not-authorized",command)).status).toBe("unauthorized");
+  allowNpc=true;accept("ordinary-npc-action",command);
+  expect(records.at(-1)?.decision.origin).toBe("npc");expect(replayPersistentActor(options,records)).toEqual(a.snapshot());
 });

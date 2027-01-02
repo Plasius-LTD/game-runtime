@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AdaptiveCanonicalIntent, AdaptiveDependencyStamp, AdaptiveIdentityContext, AdaptiveResolvedValue } from "@plasius/ai/adaptive-intent";
 import { createActorControl, replayActorControl } from "../src/actor-control.js";
-import { parseActorPlanBinding, prepareActorPlanBinding } from "../src/actor-plans.js";
+import { parseActorPlanBinding, prepareActorPlanBinding, revalidatePreparedActorPlan } from "../src/actor-plans.js";
 import type { ActorPlanBinding, ActorPlanPreparationContext } from "../src/actor-plans.js";
 import type { ActorControlDecision, ActorControlInput, ActorControlView } from "../src/actor-control.js";
 import { canonicalActorData } from "../src/actor-data.js";
@@ -228,8 +228,8 @@ describe("shared typed plan preparation", () => {
       let admissions = 0, committed = false;
       // Current world/native actor version and exact authenticated artifact are
       // checked inside the fixture's commit, rather than trusting an old read.
-      if (nativeRevision === proposed.input.expectedRevision && canonicalActorData(payload) === durableArtifact) {
-        const checked = prepareActorPlanBinding(payload, { ...f.context, current });
+      if (nativeRevision === proposed.input.expectedRevision) {
+        const checked = revalidatePreparedActorPlan(payload, proposed.input, JSON.parse(durableArtifact), { ...f.context, current });
         if (checked.status === "prepared") {
           const result = f.control.apply(checked.input);
           if (result.status === "accepted") { committed = true; admissions++; }
@@ -244,6 +244,73 @@ describe("shared typed plan preparation", () => {
         expect(f.control.snapshot()).toEqual(after);
       } else expect(f.control.snapshot()).toEqual(before);
     }
+  });
+
+  it("revalidates the exact retained artifact and ordered input before actual Control acceptance", () => {
+    const f = fixture(), previous = prepared(f), durable = structuredClone(previous.binding);
+    // The host independently loaded durable from verified storage; no identifier or digest
+    // supplied by the proposal can replace the whole stored artifact.
+    const checked = revalidatePreparedActorPlan(previous.binding, previous.input, durable, f.context);
+    expect(checked).toEqual(previous);
+    expect(checked.status).toBe("prepared");
+    if (checked.status !== "prepared") throw Error("not revalidated");
+    const before = f.control.snapshot(), accepted = f.control.apply(checked.input);
+    expect(accepted.status).toBe("accepted");
+    if (accepted.status !== "accepted") throw Error("not accepted");
+    expect(f.control.snapshot().actor.pending.map(item => item.command.intent)).toEqual([
+      "intent-entity", "intent-point", "intent-region", "intent-direction", "intent-orientation", "intent-entity",
+    ]);
+    const after = f.control.snapshot();
+    expect(replayActorControl(options(f.worldId), [accepted.record])).toEqual(after);
+    expect(f.control.apply(checked.input).status).toBe("duplicate");
+    expect(f.control.snapshot()).toEqual(after);
+    expect(revalidatePreparedActorPlan(previous.binding, previous.input, durable, { ...f.context, control: f.control.view() }).status).toBe("stale");
+    expect(before.actor.pending).toEqual([]);
+  });
+
+  it("rejects a substituted typed target, routing envelope, lease or command despite matching opaque identifiers", () => {
+    const f = fixture(), previous = prepared(f), before = f.control.snapshot();
+    const mutations: ((b: ActorPlanBinding) => void)[] = [
+      b => {
+        const node = b.plan.nodes[0]!;
+        if (node.kind !== "action") throw Error("missing action");
+        b.plan = { ...b.plan, nodes: [{ ...node, arguments: [{ name: "destination", value: { kind: "entity", entityId: "moved-target", revision: "target-1" } }] }, ...b.plan.nodes.slice(1)] };
+      },
+      b => { b.commands[0]!.targetRef = "forged-target"; },
+      b => { b.commands[0]!.phases = ["unqualified-phase"]; },
+      b => { b.control.lease.expiresAt += 100; },
+      b => { b.control.requestId = "different-transaction"; },
+    ];
+    for (const mutate of mutations) {
+      const tampered = structuredClone(previous.binding);mutate(tampered);
+      expect(revalidatePreparedActorPlan(tampered, previous.input, previous.binding, f.context)).toEqual({ status: "invalid-binding", reasons: ["artifact-mismatch"] });
+      expect(revalidatePreparedActorPlan(previous.binding, previous.input, tampered, f.context)).toEqual({ status: "invalid-binding", reasons: ["artifact-mismatch"] });
+    }
+    const input = structuredClone(previous.input);
+    if (input.operation.kind !== "commands") throw Error("missing commands");
+    input.operation.actions.reverse();
+    expect(revalidatePreparedActorPlan(previous.binding, input, previous.binding, f.context)).toEqual({ status: "invalid-binding", reasons: ["command-mismatch"] });
+    expect(f.control.snapshot()).toEqual(before);
+  });
+
+  it("refuses stale or unqualified final state and malformed proof without reading active getters", () => {
+    const f = fixture(), previous = prepared(f), before = f.control.snapshot();
+    const check = (context: ActorPlanPreparationContext) => revalidatePreparedActorPlan(previous.binding, previous.input, previous.binding, context);
+    expect(check({ ...f.context, enabled: false }).status).toBe("disabled");
+    expect(check({ ...f.context, qualification: null }).status).toBe("unqualified");
+    expect(check({ ...f.context, definitions: [] }).status).toBe("unsupported");
+    for (const key of ["observationRevision", "knowledgeRevision", "revocationRevision", "evidenceRevision"] as const) {
+      expect(check({ ...f.context, current: { ...f.context.current, dependencies: { ...f.context.current.dependencies, [key]: "new-revision" } } }).status).toBe("stale");
+    }
+    expect(check({ ...f.context, current: { ...f.context.current, nowMs: 1250 } }).status).toBe("stale");
+    for (const context of [{ ...f.context, control: { ...f.context.control, focusEpoch: 99 } }, { ...f.context, control: { ...f.context.control, consentEpoch: 99 } }]) expect(check(context).status).toBe("stale");
+    let invoked = false;
+    const malformed = Object.defineProperty({}, "type", { enumerable: true, get() { invoked = true;throw Error("getter"); } });
+    for (const [candidate, input, artifact] of [[malformed, previous.input, previous.binding], [previous.binding, malformed, previous.binding], [previous.binding, previous.input, malformed], [null, previous.input, previous.binding]]) {
+      expect(revalidatePreparedActorPlan(candidate, input, artifact, f.context)).toEqual({ status: "invalid-binding", reasons: ["invalid-final-proof"] });
+    }
+    expect(invoked).toBe(false);
+    expect(f.control.snapshot()).toEqual(before);
   });
 
   it("bounds malformed envelopes and host definition sets without changing a good baseline", () => {

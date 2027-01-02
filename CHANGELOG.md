@@ -4,8 +4,17 @@
 
 - Add bounded deterministic daily native-NPC activity selection and current
   evidence preparation through the actors entry, with stable world-instance
-  occurrences, explicit catch-up windows, and no automatic Control/world
-  admission or effect (#55).
+  occurrences, explicit catch-up/serialized-byte bounds, native and authenticated
+  permanently retired NPC readiness, and no automatic Control/world admission
+  or effect (#55).
+- Add explicit host-confirmed permanent retirement input1.2.0 and a durable retired-NPC Control marker; preserve prior actor identity, continuity and accepted evidence, fence old player authority and refuse unresolved work. Actual atomic roster/host adoption remains separate (#53).
+- Select bounded deterministic local routes over independently admitted loaded
+  support, occupancy and directional collision evidence; exact current route
+  revalidation remains inert and never grants movement authority (#57).
+
+- Revalidate a prepared typed plan against the exact independently authenticated
+  artifact and re-derived ordered Control input at final context read, rejecting
+  substitution and stale evidence without world writes (#42).
 
 ## [0.4.0] - 2026-12-27
 

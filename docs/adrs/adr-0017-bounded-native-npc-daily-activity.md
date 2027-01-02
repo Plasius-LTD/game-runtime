@@ -24,20 +24,15 @@ with each occurrence. The schedule's authored role, native provider, target
 and rule reference travel unchanged. Sort time then slot ID using locale-free
 order. Defer also if the authenticated schedule revision does not yet apply at
 the cursor; the host reconciles retained historical revisions separately, never
-backfilling a new timetable into history. Defer a whole over-budget range without consuming its cursor; engineering
-caps bound scan/retention, not game balance.
+backfilling a new timetable into history. Defer a whole over-budget range without consuming its cursor: expanded occurrences must fit the existing serialized 256 KiB state boundary, as well as elapsed/count caps. Engineering caps bound scan/retention, not game balance.
 
 Preparation recomputes exact due selection and compares the prior occurrence
 with the current authenticated request. It rejects unknown/committed or stale
-occurrences, non-autonomous/player/delegated/suspended actors, active goals,
+occurrences, player/delegated/suspended actors, active goals,
 Control without explicit host-verified resume readiness, mismatched world/role/provider/current Control view, missing current target
 visibility, absent actor, stale observation, or unapproved action. This first
 slice handles explicitly target-bearing actions; untargeted activities require
-their own evidence contract. The retired-npc mode belongs to independent unreleased
-retirement work (#54), not this 0.4.0 base. Fail closed for the unknown mode
-now; separately qualify former-player characters under authenticated permanent
-retirement and ordinary NPC rules once both candidates integrate. This is
-not a permanent design prohibition. A recovery candidate uses current observation
+their own evidence contract. The retired-npc mode from durable permanent retirement (#54) is eligible only with the actual independently authenticated current NPC Control view and the same ordinary role, visibility, explicit readiness and action permissions. Prior player authority is not restored. A recovery candidate uses current observation
 time, never a fabricated historical observation. No model calls, side effects,
 leases, authorizations, or receipts are produced.
 

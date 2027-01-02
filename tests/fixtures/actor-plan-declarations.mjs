@@ -16,7 +16,7 @@ const virtual = new Map(), roots = [];
 for (const [extension, targetExtension] of [["mts", "d.ts"], ["cts", "d.cts"]]) {
   const consumer = resolve(`tests/.actor-plan-consumer.${extension}`);
   const target = resolve(`tests/.actor-plan.generated.${targetExtension}`);
-  const source = `import type{ActorPlanBinding}from'./.actor-plan.generated.${extension === "cts" ? "cjs" : "js"}';declare const binding:ActorPlanBinding;const world:string=binding.worldId;void world;`;
+  const source = `import{revalidatePreparedActorPlan,type ActorPlanBinding}from'./.actor-plan.generated.${extension === "cts" ? "cjs" : "js"}';declare const binding:ActorPlanBinding;const world:string=binding.worldId;void world;void revalidatePreparedActorPlan;`;
   roots.push(consumer);
   virtual.set(consumer, source);
   virtual.set(target, declarations);

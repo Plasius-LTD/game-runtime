@@ -1,8 +1,10 @@
+import { MAX_STATE_BYTES } from "./contracts.js";
 import type { ActorControlAction, ActorControlView } from "./actor-control.js";
 import { copyActorData as copy, canonicalActorData as canonical } from "./actor-data.js";
 import { actorRecord as own, actorFields as exact, actorKey as key, actorCount as count, actorKeys as keys } from "./actor-evidence.js";
 
 const DAY_MS = 86_400_000;
+const encoder = new TextEncoder();
 const smallKey = (v: unknown): v is string => typeof v === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,15}$/.test(v);
 const bounded = (v: unknown, max: number): v is number => count(v) && v > 0 && v <= max;
 const order = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
@@ -121,6 +123,9 @@ function selectChecked(request: DailyNpcScheduleRequest): DailyNpcSelection {
   if (!enabled) return { status: "disabled" };
   if (p.throughWorldMs < s.effectiveFromWorldMs || throughWorldMs - p.throughWorldMs > l.maxCatchUpMs) return { status: "deferred" };
   const occurrences: DailyNpcOccurrence[] = [], committed = new Set(committedIds);
+  // Reserve the exact serialized size of the complete result envelope and
+  // array brackets, not just the intermediate occurrence list.
+  let bytes = encoder.encode(JSON.stringify({ status: "selected", occurrences: [], throughWorldMs })).byteLength;
   const slots = s.slots.sort((a, b) => a.offsetMs - b.offsetMs || order(a.id, b.id));
   for (let day = Math.floor(p.throughWorldMs / DAY_MS); day <= Math.floor(throughWorldMs / DAY_MS); day++) {
     for (const v of slots) {
@@ -129,8 +134,13 @@ function selectChecked(request: DailyNpcScheduleRequest): DailyNpcSelection {
       const id = "daily:" + s.id + ":" + day + ":" + v.id;
       if (committed.has(id)) continue;
       if (occurrences.length === l.maxOccurrences) return { status: "deferred" };
-      occurrences.push({ ...v, id, slotId: v.id, scheduleId: s.id, scheduleRevision: s.revision, worldId: s.worldId, anchorRef: s.anchorRef,
-        clockRevision: c.revision, worldRevision: c.worldRevision, cursorRevision: p.revision, scheduledAtWorldMs: at, throughWorldMs });
+      const occurrence: DailyNpcOccurrence = { ...v, id, slotId: v.id, scheduleId: s.id, scheduleRevision: s.revision, worldId: s.worldId, anchorRef: s.anchorRef,
+        clockRevision: c.revision, worldRevision: c.worldRevision, cursorRevision: p.revision, scheduledAtWorldMs: at, throughWorldMs };
+      // The checked request is detached plain JSON. Include the array's comma
+      // and actual UTF-8 serialized bytes before expanding another occurrence.
+      bytes += encoder.encode(JSON.stringify(occurrence)).byteLength + (occurrences.length ? 1 : 0);
+      if (bytes > MAX_STATE_BYTES) return { status: "deferred" };
+      occurrences.push(occurrence);
     }
   }
   return { status: "selected", occurrences: copy(occurrences), throughWorldMs };
@@ -140,7 +150,7 @@ function eligibleView(v: unknown, o: DailyNpcOccurrence): v is ActorControlView 
   return own(v) && exact(v, ["actorId", "worldId", "providerId", "providerKind", "authorityEpoch", "focusEpoch", "revision", "focus",
     "mode", "consentEpoch", "taskGeneration", "activeGoal"])
     && v.actorId === o.actorId && v.worldId === o.worldId && v.providerId === o.providerId && v.providerKind === "npc"
-    && v.mode === "autonomous" && v.focus === null && v.activeGoal === null
+    && (v.mode === "autonomous" || v.mode === "retired-npc") && v.focus === null && v.activeGoal === null
     && [v.authorityEpoch, v.focusEpoch, v.revision, v.consentEpoch, v.taskGeneration].every(count);
 }
 

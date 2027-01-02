@@ -42,6 +42,33 @@ for(const world of ['island','station']){
  schedule.committedIds=[selection.occurrences[0].id];assert.equal(api.selectDailyNpcActivities(schedule).occurrences.length,2);
  schedule.limits.maxOccurrences=1;assert.equal(api.selectDailyNpcActivities(schedule).status,'deferred');
  assert.equal(api.selectDailyNpcActivities({...schedule,enabled:false}).status,'disabled');
+ // Exact packed consumer: valid count/elapsed range whose expansion exceeds
+ // the state-byte budget is deferred consistently by both entry functions.
+ const oversized=structuredClone(schedule);oversized.committedIds=[];oversized.cursor.throughWorldMs=0;oversized.throughWorldMs=31*day;oversized.clock.worldMs=oversized.throughWorldMs;
+ oversized.limits={maxCatchUpMs:31*day,maxOccurrences:4096,maxSlots:32,maxCommitted:8};oversized.schedule.slots=Array.from({length:32},(_,i)=>({...structuredClone(oversized.schedule.slots[0]),id:'slot-'+i}));
+ assert.deepEqual(api.selectDailyNpcActivities(oversized),{status:'deferred'});assert.deepEqual(api.prepareDailyNpcActivity(oversized,null,null,null),{status:'deferred'});
+ oversized.throughWorldMs=2*day;assert.equal(api.selectDailyNpcActivities(oversized).occurrences.length,64);
+ // Separate exact packed permanent retirement and resumed NPC authorization.
+ {
+  const retiredSchedule=structuredClone(schedule);retiredSchedule.committedIds=[];retiredSchedule.limits.maxOccurrences=5;
+  const o=api.selectDailyNpcActivities(retiredSchedule).occurrences[0],oldProvider='former-player',body=o.action.target;
+  const formerOptions={actor:{actorId:o.actorId,worldId:world,rulesVersion:'v1',continuityRef:'former-continuity',authority:{providerId:oldProvider,kind:'player',epoch:1},embodiments:[{id:body.embodimentId,kind:'physical'}],contexts:[world],bindings:[body],initialFocus:body,queueLimit:4},policyVersion:'fixture',completionProviderId:'completion'};
+  const proof={oldActorId:o.actorId,oldWorldId:world,oldPlayerProviderId:oldProvider,nextActorId:'new-traveller',nextWorldId:world,npcProviderId:o.providerId,expectedRosterRevision:1,selectionRef:'verified-selection',confirmationRef:'verified-confirmation'};
+  let allowCommand=false;
+  const authorized=(input,view)=>{const kind=input.operation.kind,source=kind==='retire-player'?'player':kind==='resume'?'world':'npc';if(source==='npc'&&!allowCommand)return null;const providerId=source==='player'?oldProvider:source==='world'?'world':view.providerId;return {allowed:true,actorId:input.actorId,worldId:input.worldId,requestId:input.id,policyVersion:'fixture',providerId,decisionProviderId:providerId,source,origin:source==='player'?'direct-player':source,reference:'proof-'+input.id,...(kind==='retire-player'?{retirementProof:proof}:{})};};
+  let former=api.createPersistentActor(formerOptions,{authorize:authorized});const history=[];
+  const input=(id,operation)=>{const v=former.view(),at=former.snapshot().at+1;return {type:'actorControlInput',version:operation.kind==='retire-player'?'1.2.0':'1.0.0',id,actorId:v.actorId,worldId:world,expectedRevision:v.revision,at,lease:{authorityEpoch:v.authorityEpoch,focusEpoch:v.focusEpoch,taskGeneration:v.taskGeneration,consentEpoch:v.consentEpoch,expiresAt:at+100},operation};};
+  const apply=(id,operation)=>{const result=former.apply(input(id,operation));assert.equal(result.status,'accepted');history.push(result.record);};
+  const command={kind:'command',commandKind:'direct-action',...o.action};const oldInput=input('old-human',command);
+  apply('retire',{kind:'retire-player',npcProviderId:proof.npcProviderId,nextActorId:proof.nextActorId,nextWorldId:proof.nextWorldId,expectedRosterRevision:proof.expectedRosterRevision,selectionRef:proof.selectionRef,confirmationRef:proof.confirmationRef});
+  former=api.restorePersistentActor(formerOptions,former.snapshot(),{authorize:authorized});apply('resume',{kind:'resume'});
+  const v=former.view(),state=former.snapshot();assert.equal(v.mode,'retired-npc');assert.equal(v.providerKind,'npc');assert.equal(state.playerAssociated,false);
+  const evidence={occurrenceId:o.id,clockRevision:o.clockRevision,worldRevision:o.worldRevision,scheduleRevision:o.scheduleRevision,roleRef:o.roleRef,actor:v,observationRef:'current-observation',actionRef:o.ruleRef,observedTargetRef:o.action.targetRef,observedAtWorldMs:retiredSchedule.clock.worldMs,controlReady:true,present:true,targetVisible:true,actionAllowed:true};
+  assert.equal(api.prepareDailyNpcActivity(retiredSchedule,o,v,evidence).status,'prepared');assert.equal(api.prepareDailyNpcActivity(retiredSchedule,o,v,{...evidence,controlReady:false}).status,'unqualified');
+  assert.deepEqual(former.snapshot(),state);assert.notEqual(former.apply(oldInput).status,'accepted');assert.equal(former.apply(input('no-authority',command)).status,'unauthorized');
+  allowCommand=true;apply('independent-npc',command);assert.deepEqual(api.replayPersistentActor(formerOptions,history),former.snapshot());
+ }
+
  const target={embodimentId:'body',contextId:world},other={embodimentId:'signal',contextId:'dream'};
  const options={actor:{actorId:'traveller',worldId:world,rulesVersion:'v1',continuityRef:'source',authority:{providerId:'provider',kind:'player',epoch:1},embodiments:[{id:'body',kind:'physical'},{id:'signal',kind:'nonphysical'}],contexts:[world,'dream'],bindings:[target,other],initialFocus:target,queueLimit:8},policyVersion:'fixture',completionProviderId:'completion'};
  let actor=api.createPersistentActor(options,{authorize}),records=[];
@@ -78,10 +105,21 @@ for(const world of ['island','station']){
  const planIdentity={speakerId:'provider',controllerId:'provider',characterId:'traveller',characterExperienceId:'experience',experienceContext:{kind:'present',contextId:world,revision:'r1'}};
  const binding={type:'actorPlanBinding',version:'1.0.0',worldId:world,reference:'binding',qualificationRef:'qualification',plan:{type:'adaptiveResolvedPlan',version:'1.0.0',planId:'plan',requestId:'request',characterId:'traveller',dependencies:stamp,roots:['occurrence'],nodes:[{kind:'action',occurrenceId:'occurrence',executorCharacterId:'traveller',intent:{intentId:'inspect',revision:'1'},action:{actionId:'inspect',revision:'1'},arguments:[]}]},lease:{type:'adaptiveDecisionLease',version:'1.0.0',decisionId:'decision',requestId:'request',requestDigest:'request-digest',planId:'plan',planDigest:'plan-digest',identity:planIdentity,dependencies:stamp,authorityReceiptId:'authority',clockId:'request-clock',hostReceivedAtMs:0,issuedAtMs:1,expiresAtMs:250},control:{requestId:'transaction',expectedRevision:0,at:1,lease:{authorityEpoch:1,focusEpoch:1,taskGeneration:0,consentEpoch:0,expiresAt:100},goalSequence:null},commands:[{occurrenceId:'occurrence',commandId:'command',targetRef:'target',target,phases:['perform']}]};
  assert.deepEqual(plans.parseActorPlanBinding(binding),binding);
+ const candidateActor=api.createPersistentActor(options,{authorize});
+ const planContext={enabled:true,current:{nowMs:100,clockId:'request-clock',requestDigest:'request-digest',planDigest:'plan-digest',identity:planIdentity,dependencies:stamp},control:candidateActor.view(),definitions:[{type:'adaptiveCanonicalIntent',version:'1.0.0',intentId:'inspect',revision:'1',originatingCharacterId:'traveller',meaning:{effects:[{conceptId:'inspect-concept',arguments:[]}],conditions:[],prohibitions:[]},parameters:[]}],qualification:{reference:'qualification',decisionId:'decision',planDigest:'plan-digest',requestDigest:'request-digest',confidence:0.9}};
+ const proposal=plans.prepareActorPlanBinding(binding,planContext);assert.equal(proposal.status,'prepared');
+ const checked=plans.revalidatePreparedActorPlan(proposal.binding,proposal.input,structuredClone(binding),planContext);assert.deepEqual(checked,proposal);
+ const corrupt=structuredClone(proposal.input);corrupt.operation.actions[0].targetRef='forged';
+ assert.equal(plans.revalidatePreparedActorPlan(proposal.binding,corrupt,binding,planContext).reasons[0],'command-mismatch');
+ assert.equal(plans.revalidatePreparedActorPlan(proposal.binding,proposal.input,binding,{...planContext,current:{...planContext.current,nowMs:250}}).status,'stale');
+ assert.equal(candidateActor.snapshot().actor.pending.length,0);
+ assert.equal(candidateActor.apply(checked.input).status,'accepted');
+ assert.equal(candidateActor.apply(checked.input).status,'duplicate');
+
  const invalid=structuredClone(binding);delete invalid.plan.nodes[0].action;
  assert.throws(()=>plans.parseActorPlanBinding(invalid),/invalid-actor-plan-binding/,'Packed dependency must retain whole-object validation for action array members');
 }
 const installed=JSON.parse(readFileSync(join(process.cwd(),'node_modules/@plasius/game-runtime/package.json'),'utf8'));
 assert.equal(installed.dependencies['@plasius/schema'],'1.5.9');
 assert.equal(installed.dependencies['@plasius/ai'],undefined);
-console.log(JSON.stringify({format:cjs?'cjs':'esm',worlds:2,oneControlOwner:true,knowledgeRootsRetained:true,strictArrayMemberValidation:true,nativeNpcSchedule:true}));
+console.log(JSON.stringify({format:cjs?'cjs':'esm',worlds:2,oneControlOwner:true,knowledgeRootsRetained:true,strictArrayMemberValidation:true,nativeNpcSchedule:true,retiredNpcSchedule:true,expandedPageByteBudget:true}));

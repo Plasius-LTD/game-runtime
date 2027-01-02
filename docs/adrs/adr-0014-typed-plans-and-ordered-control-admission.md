@@ -74,6 +74,16 @@ effects in the owning native transaction where possible. Cross-container state
 requires explicit fences/outbox acknowledgement; a read-current callback does
 not create distributed ACID. Unknown commits reconcile the original identity.
 
+The optional plan entry now provides `revalidatePreparedActorPlan` for this
+comparison. It accepts the previous provisional binding/input and an exact
+durable binding obtained by the host, checks the entire detached artifact
+(including routing envelope and Control lease), and re-derives the input using
+current context. Equality is structural and not cryptographic authentication.
+The host must authenticate the durable artifact, bind it within the authoritative
+transaction, and apply current Control/physical policy; the helper returns no
+accepted record, authorization or durable mutation. Redelivery reconciliation
+remains separate from new admission after expiry.
+
 Core focusEpoch and the world's body focusGeneration are independent fences.
 Returning to the same body does not resurrect either old authority. A protected
 sleeping body cannot deliberately act; world return must retain protection until

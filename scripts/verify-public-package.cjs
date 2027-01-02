@@ -128,7 +128,7 @@ function verifyPackageContents({ packageJson }, load = require) {
     throw new Error("Package dual-module exports are incorrect.");
   }
   const required = {
-    index: ["createGameRuntime", "createRandom", "parseInput", "parseCheckpoint"],
+    index: ["createGameRuntime", "createRandom", "parseInput", "parseCheckpoint", "selectLocalNavigation", "revalidateLocalNavigation"],
     actors: ["createPersistentActor", "restorePersistentActor", "replayPersistentActor", "actorResourceOwner", "createActorPorts", "selectDailyNpcActivities", "prepareDailyNpcActivity"],
     "actors/knowledge": ["createActorMemoryPage", "restoreActorMemoryPage", "prepareActorMemory", "projectActorMemory", "replayActorMemory", "createActorConceptPage", "restoreActorConceptPage", "prepareActorConcepts", "projectActorConcepts", "replayActorConcepts", "createActorBehaviourPage", "restoreActorBehaviourPage", "prepareActorBehaviour", "projectActorBehaviour", "replayActorBehaviour"],
     "actors/plans": ["parseActorPlanBinding", "prepareActorPlanBinding"],

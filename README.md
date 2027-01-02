@@ -80,6 +80,22 @@ output must validate under the current rules. Unknown versions remain rejected.
 Keep the original checkpoint when restoration fails. A valid checkpoint is not
 proof of server authority or entitlement.
 
+## Admitted local navigation
+
+`selectLocalNavigation` on the existing root entry selects an inert bounded
+local path over an authenticated host snapshot. Supply actual loaded tile,
+current world/geometry/occupancy revisions, occupied/supported grid centre
+evidence, existing mobility profile and exact **directional** swept edge
+proofs plus known eligible target cells. Missing data stays unknown; it
+does not make a safe edge. Equal-length paths resolve deterministically over
+cardinal neighbours only, with explicit whole-request work caps.
+
+`revalidateLocalNavigation` recomputes the exact currently prepared path and
+compares it to an independently retained proposal. It does not authenticate
+client/model claims, load tiles, schedule actor work, teleport, or execute
+movement. Ordinary Control/world admission and current collision sweeps
+remain mandatory. See [ADR0018](docs/adrs/adr-0018-admitted-local-navigation.md).
+
 ## Portable actor fixtures
 
 The actor entry uses the existing Control owner and FIFO, following the review
@@ -87,6 +103,19 @@ in [ADR0015](docs/adrs/adr-0015-supported-actor-control-owner.md) and
 [TDR0006](docs/tdrs/tdr-0006-supported-actor-entry-qualification.md). Optional pure
 knowledge and plan modules share its continuity references.
 Application host/model qualification and remotely gated rollout stay separate.
+
+An additive input1.2.0 `retire-player` transition is distinct from temporary
+NPC consent and absence: an independent host decision must bind explicit
+direct-player confirmation, old/new actor and world, exact roster revision
+and selection, and the new NPC provider. It rejects queued or unresolved
+work rather than replaying it. The durable retired-NPC marker retains actor
+identity, completed evidence and private continuity while fencing former
+human authority; no return-player or automatic reselection is provided.
+The host still atomically commits the new active roster selection with the
+staged old actor retirement. See
+[ADR0016](docs/adrs/adr-0016-permanent-player-retirement.md) and
+[TDR0007](docs/tdrs/tdr-0007-permanent-player-retirement-qualification.md).
+This candidate grants no live retirement route or clone authority.
 
 Typed action-plan intake is being qualified privately under
 [ADR0014](docs/adrs/adr-0014-typed-plans-and-ordered-control-admission.md) and
@@ -451,6 +480,15 @@ typed plan preparation. The host stores entire source journals, publishes exact
 immutable roots through Control, and applies current character knowledge,
 privacy and recall/detail policy when packing cognitive context. Retained raw
 history and ranked memory candidates are not automatic conscious recall.
+At the final host transaction, pass the original proposed binding/input and the
+exact independently authenticated durable artifact to
+`revalidatePreparedActorPlan(previous.binding, previous.input, durable, current)`.
+This rechecks current preparation/qualification and requires exact typed and
+ordered routing content, not just matching opaque identifiers or supplied digests.
+It returns a fresh provisional input only. The host must fetch the authenticated
+artifact and current context transactionally, then perform existing Control and
+native admission; the helper does not authorize writes or renew a deadline.
+
 Plans retain exact typed values and occurrence identities; current native world
 authority is still required. These optional entries add no provider/React/AI
 runtime or declaration dependency. The packed validator uses Schema1.5.9.
@@ -467,7 +505,7 @@ The existing actors entry also exposes `selectDailyNpcActivities` and
 `prepareDailyNpcActivity`. The host supplies its authenticated world clock and
 durable schedule/cursor, configured work bounds, and committed occurrence IDs.
 Select a bounded recovery endpoint no later than current accepted world time;
-eligible daily slots are ordered by due time and stable ID. Over-budget ranges
+eligible daily slots are ordered by due time and stable ID. Over-budget count, elapsed window or serialized byte ranges
 defer without truncation. Never recycle IDs for other activities. No timetable
 or game balancing rules are supplied by the package. The authenticated schedule
 revision must apply from or before the selected cursor; reconcile a historical
@@ -481,9 +519,7 @@ prepared action still needs ordinary Control authorization and current world
 validation. Commit terminal outcomes and the cursor with the actor/world
 journal. Repeating the interval produces stable IDs; authenticated committed
 IDs are excluded, and elapsed time alone never grants an effect. Reject
-unavailable or stale evidence without inventing world history. This released-base
-slice accepts native autonomous NPCs; the separate unreleased retired-NPC mode
-requires compatibility qualification, not a permanent exclusion. See
+unavailable or stale evidence without inventing world history. Native autonomous NPCs and permanently retired NPCs with an independently authenticated current NPC Control view are eligible under identical ordinary role, visibility, readiness and action rules. No retired player authority is restored. See
 [ADR0017](docs/adrs/adr-0017-bounded-native-npc-daily-activity.md).
 
 ## Provisional actor control qualification
