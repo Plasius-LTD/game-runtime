@@ -129,7 +129,7 @@ function verifyPackageContents({ packageJson }, load = require) {
   }
   const required = {
     index: ["createGameRuntime", "createRandom", "parseInput", "parseCheckpoint", "selectLocalNavigation", "revalidateLocalNavigation"],
-    actors: ["createPersistentActor", "restorePersistentActor", "replayPersistentActor", "actorResourceOwner", "createActorPorts"],
+    actors: ["createPersistentActor", "restorePersistentActor", "replayPersistentActor", "actorResourceOwner", "createActorPorts", "selectDailyNpcActivities", "prepareDailyNpcActivity"],
     "actors/knowledge": ["createActorMemoryPage", "restoreActorMemoryPage", "prepareActorMemory", "projectActorMemory", "replayActorMemory", "createActorConceptPage", "restoreActorConceptPage", "prepareActorConcepts", "projectActorConcepts", "replayActorConcepts", "createActorBehaviourPage", "restoreActorBehaviourPage", "prepareActorBehaviour", "projectActorBehaviour", "replayActorBehaviour"],
     "actors/plans": ["parseActorPlanBinding", "prepareActorPlanBinding"],
     saves: ["createSaveSession"], "browser-recovery": ["createBrowserRecoveryStore"],
