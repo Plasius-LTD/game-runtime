@@ -21,3 +21,4 @@
 - [ADR0015: One supported actor Control owner](adr-0015-supported-actor-control-owner.md)
 
 - [ADR0016: Explicit permanent player retirement](adr-0016-permanent-player-retirement.md)
+- [ADR0018: Admitted local navigation](adr-0018-admitted-local-navigation.md)

@@ -80,6 +80,22 @@ output must validate under the current rules. Unknown versions remain rejected.
 Keep the original checkpoint when restoration fails. A valid checkpoint is not
 proof of server authority or entitlement.
 
+## Admitted local navigation
+
+`selectLocalNavigation` on the existing root entry selects an inert bounded
+local path over an authenticated host snapshot. Supply actual loaded tile,
+current world/geometry/occupancy revisions, occupied/supported grid centre
+evidence, existing mobility profile and exact **directional** swept edge
+proofs plus known eligible target cells. Missing data stays unknown; it
+does not make a safe edge. Equal-length paths resolve deterministically over
+cardinal neighbours only, with explicit whole-request work caps.
+
+`revalidateLocalNavigation` recomputes the exact currently prepared path and
+compares it to an independently retained proposal. It does not authenticate
+client/model claims, load tiles, schedule actor work, teleport, or execute
+movement. Ordinary Control/world admission and current collision sweeps
+remain mandatory. See [ADR0018](docs/adrs/adr-0018-admitted-local-navigation.md).
+
 ## Portable actor fixtures
 
 The actor entry uses the existing Control owner and FIFO, following the review
