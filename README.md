@@ -451,6 +451,15 @@ typed plan preparation. The host stores entire source journals, publishes exact
 immutable roots through Control, and applies current character knowledge,
 privacy and recall/detail policy when packing cognitive context. Retained raw
 history and ranked memory candidates are not automatic conscious recall.
+At the final host transaction, pass the original proposed binding/input and the
+exact independently authenticated durable artifact to
+`revalidatePreparedActorPlan(previous.binding, previous.input, durable, current)`.
+This rechecks current preparation/qualification and requires exact typed and
+ordered routing content, not just matching opaque identifiers or supplied digests.
+It returns a fresh provisional input only. The host must fetch the authenticated
+artifact and current context transactionally, then perform existing Control and
+native admission; the helper does not authorize writes or renew a deadline.
+
 Plans retain exact typed values and occurrence identities; current native world
 authority is still required. These optional entries add no provider/React/AI
 runtime or declaration dependency. The packed validator uses Schema1.5.9.

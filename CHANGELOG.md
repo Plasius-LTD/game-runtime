@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Revalidate a prepared typed plan against the exact independently authenticated
+  artifact and re-derived ordered Control input at final context read, rejecting
+  substitution and stale evidence without world writes (#42).
+
 ## [0.4.0] - 2026-12-27
 
 - Add one Control owner through the actors entry, with explicit authorised

@@ -51,6 +51,17 @@ for(const world of ['island','station']){
  const planIdentity={speakerId:'provider',controllerId:'provider',characterId:'traveller',characterExperienceId:'experience',experienceContext:{kind:'present',contextId:world,revision:'r1'}};
  const binding={type:'actorPlanBinding',version:'1.0.0',worldId:world,reference:'binding',qualificationRef:'qualification',plan:{type:'adaptiveResolvedPlan',version:'1.0.0',planId:'plan',requestId:'request',characterId:'traveller',dependencies:stamp,roots:['occurrence'],nodes:[{kind:'action',occurrenceId:'occurrence',executorCharacterId:'traveller',intent:{intentId:'inspect',revision:'1'},action:{actionId:'inspect',revision:'1'},arguments:[]}]},lease:{type:'adaptiveDecisionLease',version:'1.0.0',decisionId:'decision',requestId:'request',requestDigest:'request-digest',planId:'plan',planDigest:'plan-digest',identity:planIdentity,dependencies:stamp,authorityReceiptId:'authority',clockId:'request-clock',hostReceivedAtMs:0,issuedAtMs:1,expiresAtMs:250},control:{requestId:'transaction',expectedRevision:0,at:1,lease:{authorityEpoch:1,focusEpoch:1,taskGeneration:0,consentEpoch:0,expiresAt:100},goalSequence:null},commands:[{occurrenceId:'occurrence',commandId:'command',targetRef:'target',target,phases:['perform']}]};
  assert.deepEqual(plans.parseActorPlanBinding(binding),binding);
+ const candidateActor=api.createPersistentActor(options,{authorize});
+ const planContext={enabled:true,current:{nowMs:100,clockId:'request-clock',requestDigest:'request-digest',planDigest:'plan-digest',identity:planIdentity,dependencies:stamp},control:candidateActor.view(),definitions:[{type:'adaptiveCanonicalIntent',version:'1.0.0',intentId:'inspect',revision:'1',originatingCharacterId:'traveller',meaning:{effects:[{conceptId:'inspect-concept',arguments:[]}],conditions:[],prohibitions:[]},parameters:[]}],qualification:{reference:'qualification',decisionId:'decision',planDigest:'plan-digest',requestDigest:'request-digest',confidence:0.9}};
+ const proposal=plans.prepareActorPlanBinding(binding,planContext);assert.equal(proposal.status,'prepared');
+ const checked=plans.revalidatePreparedActorPlan(proposal.binding,proposal.input,structuredClone(binding),planContext);assert.deepEqual(checked,proposal);
+ const corrupt=structuredClone(proposal.input);corrupt.operation.actions[0].targetRef='forged';
+ assert.equal(plans.revalidatePreparedActorPlan(proposal.binding,corrupt,binding,planContext).reasons[0],'command-mismatch');
+ assert.equal(plans.revalidatePreparedActorPlan(proposal.binding,proposal.input,binding,{...planContext,current:{...planContext.current,nowMs:250}}).status,'stale');
+ assert.equal(candidateActor.snapshot().actor.pending.length,0);
+ assert.equal(candidateActor.apply(checked.input).status,'accepted');
+ assert.equal(candidateActor.apply(checked.input).status,'duplicate');
+
  const invalid=structuredClone(binding);delete invalid.plan.nodes[0].action;
  assert.throws(()=>plans.parseActorPlanBinding(invalid),/invalid-actor-plan-binding/,'Packed dependency must retain whole-object validation for action array members');
 }
